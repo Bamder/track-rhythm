@@ -51,14 +51,28 @@ python -m dl_model.model.scripts.train --mode testonly                      # va
 Both directions are built on the same rule: **the browser is a thin client, and Python is authoritative**. Python owns the chart clock, judgment, Hold state, scoring, and snapshots. The browser only plays audio, captures raw input, sends timestamps, and draws the latest snapshot.
 
 ```text
-Browser (thin client)                              Python (authoritative)
-──────────────────────                             ─────────────────────────────────
-AudioContext clock ─────── audioMs ──────────────► GamePresenter
-requestAnimationFrame                              ├─ InputSource.handle(message) → InputResult
-Canvas renderer      ◄──── snapshot ─────────────── ├─ GameModel (chart / judge / score / hold)
-                                                   └─ GameView
-KeyboardSource (today) ─── tap / hold ────────────►
-GestureSource (camera) ─── tap / hold ────────────►
+Browser (thin client)
+  AudioContext clock      ──────► audioMs (stamped on every input / sync)
+  keydown / keyup         ──────► key {code, down, audioMs}
+  getUserMedia            ──────► frame {JPEG, audioMs}
+  sync timer (50 ms)      ──────► sync {audioMs}
+  Canvas renderer         ◄────── snapshot / vision
+  requestAnimationFrame   ──────► draw loop
+
+        │  WebSocket transport (app/transport)
+        ↓  browser → Python: key / frame / sync
+        │
+        ↑  Python → browser: snapshot / vision
+        │
+
+Python (authoritative)
+  GameSession
+    └─ GamePresenter
+         ├─ InputSource.handle(message) → InputResult
+         │    ├─ KeyboardSource: key → tap / hold
+         │    └─ GestureSource: frame → tap / hold + vision
+         ├─ GameModel (chart / judge / score / hold)
+         └─ GameView → snapshot / vision
 ```
 
 Switching direction is an adapter swap, not a rewrite:

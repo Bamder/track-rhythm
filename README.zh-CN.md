@@ -55,14 +55,28 @@ python -m dl_model.model.scripts.train --mode testonly                      # �
 两个方向遵循同一条原则：**浏览器是瘦客户端，Python 是权威方**。谱面时钟、判定、Hold 状态、计分和快照全部由 Python 负责；浏览器只负责播放音频、采集原始输入、发送时间戳，并绘制最新快照。
 
 ```text
-浏览器（瘦客户端）                                 Python（权威方）
-──────────────────────                             ─────────────────────────────────
-AudioContext 时钟 ─────── audioMs ───────────────► GamePresenter
-requestAnimationFrame                              ├─ InputSource.handle(message) → InputResult
-Canvas 渲染器      ◄──── snapshot ──────────────── ├─ GameModel（谱面 / 判定 / 计分 / Hold）
-                                                   └─ GameView
-KeyboardSource（当前）─── tap / hold ─────────────►
-GestureSource（摄像头）─── tap / hold ─────────────►
+浏览器（瘦客户端）
+  AudioContext 时钟       ──────► audioMs（附加在输入 / sync 上）
+  keydown / keyup         ──────► key {code, down, audioMs}
+  getUserMedia            ──────► frame {JPEG, audioMs}
+  sync 定时器（50 ms）    ──────► sync {audioMs}
+  Canvas 渲染器           ◄────── snapshot / vision
+  requestAnimationFrame   ──────► 绘制循环
+
+        │  WebSocket 传输层（app/transport）
+        ↓  浏览器 → Python：key / frame / sync
+        │
+        ↑  Python → 浏览器：snapshot / vision
+        │
+
+Python（权威方）
+  GameSession
+    └─ GamePresenter
+         ├─ InputSource.handle(message) → InputResult
+         │    ├─ KeyboardSource：key → tap / hold
+         │    └─ GestureSource：frame → tap / hold + vision
+         ├─ GameModel（谱面 / 判定 / 计分 / Hold）
+         └─ GameView → snapshot / vision
 ```
 
 切换输入方向只是替换适配器，不需要重写游戏：
