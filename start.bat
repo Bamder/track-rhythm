@@ -6,7 +6,7 @@ rem Python interpreter (leave as "python" to use PATH)
 set "PYTHON=python"
 rem Server host and port
 set "HOST=127.0.0.1"
-set "PORT=8000"
+set "PORT=18473"
 rem Auto-reload on code changes: 1 = on, 0 = off
 set "RELOAD=1"
 rem Open browser automatically: 1 = on, 0 = off
