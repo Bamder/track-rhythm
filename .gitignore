@@ -34,7 +34,19 @@ dl_model/datasets/data/
 *.gz
 *.ubyte
 
+# ---- Gesture / hand detection datasets ----
+dl_model/datasets/hand_boxes_clear/data/
+dl_model/datasets/hand_boxes_clear/previews/
+
 # ---- Local training outputs ----
 runs/
 outputs/
 *.onnx
+
+# ---- Local-only development tools ----
+DevTools/
+
+# ---- Pretrained backbone (downloaded by Ultralytics if missing) ----
+yolov8n.pt
+
+*.pdf

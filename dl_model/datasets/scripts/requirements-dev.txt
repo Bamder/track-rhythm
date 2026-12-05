@@ -1,0 +1,8 @@
+# Install the runtime first, then the optional raw-data exporters.
+-r ../../../requirements.txt
+
+# Optional dependencies for the raw-data exporters used by `prepare`.
+gdown>=5
+mediapipe>=0.10
+duckdb>=1.0
+pyarrow>=14

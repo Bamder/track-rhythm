@@ -1,1 +1,1 @@
-"""Handwritten digit recognition model package."""
+"""Hand detector model package: structure, training and runtime."""

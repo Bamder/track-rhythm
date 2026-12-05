@@ -1,1 +1,1 @@
-"""Training and data loading entry points."""
+"""Model definition and training scripts."""

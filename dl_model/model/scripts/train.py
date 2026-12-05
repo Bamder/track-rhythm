@@ -1,289 +1,190 @@
-import torch
+"""Training entry point for the hand detector.
+
+Same shape as the original trainer: a ``Trainer`` with ``train`` / ``test`` /
+``save`` / ``load_checkpoint``, one argparse entry and one ``run_with_argument``.
+The model body is YOLOv8n instead of the digit classifier.
+"""
+
 import argparse
+import shutil
 
-from torch import nn
 from pathlib import Path
-from tqdm import tqdm
 
-from dl_model.datasets.online_datasets import train_set
+import torch
+
+from dl_model.datasets.online_datasets import DATA_YAML
 from dl_model.model.scripts import data_loader
-from dl_model.model.structure.classifier import Classifier
 
 ROOT = Path(__file__).resolve().parents[2]
-RAW = ROOT / "datasets" / "data" / "MNIST" / "raw"
-
-PATH_TO_IMAGES = RAW / "train-images-idx3-ubyte"
-PATH_TO_LABELS = RAW / "train-labels-idx1-ubyte"
-
-PATH_TO_IMAGES_TEST = RAW / "t10k-images-idx3-ubyte"
-PATH_TO_LABELS_TEST = RAW / "t10k-labels-idx1-ubyte"
-
-CHECKPOINT = ROOT / "checkpoints" / "mnist_classifier.pt"
+CHECKPOINT = ROOT / "checkpoints" / "yolo_hand.pt"
+DEFAULT_WEIGHTS = "yolov8n.pt"
 
 
 class Trainer:
 
     def __init__(
-        self, 
-        model : nn.Module, 
-        optimizer : torch.optim.Optimizer | None = None,
-        device: str | torch.device | None = None
-    ):
-        self.model = model
-        self.optimizer = optimizer
-        self.device = self._resolve_device(device)
-    
-
-    def _resolve_device(self, device : str | torch.device | None = None):
-        if device is None:
-            return "cuda" if torch.cuda.is_available() else "cpu"
-        else:
-            return device
-
-
-    def set_optimizer(self, optimizer : torch.optim.Optimizer):
-        self.optimizer = optimizer
-
-
-    def set_device(self, device: str | torch.device | None = None):
-        self.device = self._resolve_device(device)
-
-
-    def load_checkpoint(
         self,
-        checkpoint_path : Path,
-        only_model : bool = False
+        weights: str | Path = DEFAULT_WEIGHTS,
+        device: str | torch.device | None = None,
     ):
-        
-        self.model.to(self.device)
+        self.weights = weights
+        self.device = self._resolve_device(device)
+        self.model = None
+        self.best: Path | None = None
 
-        checkpoint = torch.load(checkpoint_path, map_location=self.device)
+    def _resolve_device(self, device: str | torch.device | None = None) -> str:
+        if device is None:
+            return "0" if torch.cuda.is_available() else "cpu"
+        return str(device)
 
-        self.model.load_state_dict(checkpoint["model"])      
+    def _torch_device(self) -> str:
+        # Ultralytics accepts "0" for train/val, but Model.to() needs "cuda:0".
+        if self.device.isdigit():
+            return f"cuda:{self.device}"
+        return self.device
 
-        if only_model:
-            return
-        
-        if self.optimizer is None:
-            raise RuntimeError("optimizer has not been initiallized yet. Please build optimizer with the same algorithm as checkpoint.")
- 
-        self.optimizer.load_state_dict(checkpoint["optimizer"])
+    def set_device(self, device: str | torch.device | None = None) -> None:
+        self.device = self._resolve_device(device)
 
+    def load_checkpoint(self, checkpoint_path: Path):
+        from ultralytics import YOLO
 
-    def save(self, path : Path):
-
-        if self.optimizer is None:
-            raise RuntimeError("Can not save optimizer as it is not initiallized. Please set_optimizer() or run train() first.")
-
-        checkpoint = {
-            "model": self.model.state_dict(),
-            "optimizer": self.optimizer.state_dict(),
-            "optimizer_type": type(self.optimizer).__name__,
-            "optimizer_hparams": {
-                key: value
-                for key, value in self.optimizer.param_groups[0].items()
-                if key != "params"          
-            },
-            "epoch": "unsaved",
-            "loss": "unsaved"
-        }
-
-        path.parent.mkdir(parents=True, exist_ok=True)
-
-        tmp = path.with_suffix(path.suffix + ".tmp")
-        torch.save(checkpoint, tmp)
-        tmp.replace(path)
-
+        self.model = YOLO(str(checkpoint_path))
+        self.model.to(self._torch_device())
+        self.best = Path(checkpoint_path)
+        return self.model
 
     def train(
         self,
-        sample_path : Path,
-        label_path : Path,
-        batch_size : int = 16,
-        epochs : int = 30,
-        learning_rate : float = 1e-3
-    ):
+        data: Path,
+        epochs: int = 30,
+        imgsz: int = 640,
+        batch: int = 16,
+        workers: int = 8,
+        name: str = "hand_yolov8n_640",
+    ) -> dict:
+        from ultralytics import YOLO
 
-        self.model.to(self.device) # migrate the tensors to particular device
-
-        images, labels = data_loader.load_set( 
-            sample_path=sample_path,
-            label_path=label_path
+        project = Path(data).parent / "runs"
+        self.model = YOLO(str(self.weights))
+        self.model.train(
+            data=str(data),
+            epochs=epochs,
+            imgsz=imgsz,
+            batch=batch,
+            workers=workers,
+            device=self.device,
+            project=str(project),
+            name=name,
+            exist_ok=True,
+            patience=10,
+            seed=0,
+            amp=True,
+            plots=True,
         )
-        images = torch.from_numpy(images).unsqueeze(1).float().div_(255.0)
-        labels= torch.from_numpy(labels).long()
+        self.best = project / name / "weights" / "best.pt"
+        return {"best": str(self.best)}
 
-        loss_func = nn.CrossEntropyLoss(reduction="mean")
-        if self.optimizer is None:
-            self.optimizer = torch.optim.Adam(self.model.parameters(), lr=learning_rate)
+    def save(self, path: Path) -> None:
+        if self.best is None or not self.best.is_file():
+            raise RuntimeError("no trained checkpoint; run train() first.")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(self.best, path)
 
-        # set training flag
-        self.model.train()
+    def test(
+        self,
+        data: Path,
+        split: str = "val",
+        imgsz: int = 640,
+    ) -> dict:
+        if self.model is None:
+            raise RuntimeError("no model loaded; call load_checkpoint() or train() first.")
 
-        for epoch in range(epochs):
-            print(f"* epoch {epoch} / {epochs}")
-
-            batch_generator = data_loader.BatchGenerator(
-                samples=images, 
-                labels=labels, 
-                batch_size=batch_size
-            )
-
-            for batch in tqdm(batch_generator, total=len(batch_generator), desc=f"epoch {epoch}"):
-                
-                batch_images, batch_labels = batch
-
-                batch_images = batch_images.to(self.device)
-                batch_labels = batch_labels.to(self.device)
-
-                # clear the accumulated gradient
-                self.optimizer.zero_grad()
-
-                logits = self.model(batch_images)
-
-                # average loss of this batch
-                loss = loss_func(logits, batch_labels)
-
-                loss.backward()
-
-                # optimize the params
-                self.optimizer.step()
-
-        self.model.train(False)
-
+        metrics = self.model.val(
+            data=str(data),
+            split=split,
+            imgsz=imgsz,
+            device=self.device,
+            project=str(Path(data).parent / "runs"),
+            name="val",
+            exist_ok=True,
+            verbose=False,
+        )
+        box = metrics.box
+        result = {
+            "precision": float(box.mp),
+            "recall": float(box.mr),
+            "map50": float(box.map50),
+            "map": float(box.map),
+            "samples": len(data_loader.load_dataset(data)[split]),
+        }
+        print(
+            f"* val precision {result['precision']:.3f} | "
+            f"recall {result['recall']:.3f} | "
+            f"mAP50 {result['map50']:.3f} | mAP {result['map']:.3f}"
+        )
+        return result
 
     def resume(
         self,
-        checkpoint_path : Path,
-        sample_path : Path,
-        label_path : Path,
-        batch_size : int = 16,
-        epochs : int = 30,
-        learning_rate : float = 1e-3
-    ):
-
-        self.load_checkpoint(checkpoint_path=checkpoint_path)
-        
-        self.train(
-            sample_path=sample_path,
-            label_path=label_path,
-            batch_size=batch_size,
-            epochs=epochs,
-            learning_rate=learning_rate
-        )
-
-
-    def test(
-        self, 
-        sample_path : Path,
-        label_path : Path,
-        batch_size : int = 256
-    ):
-
-        self.model.to(self.device)
-        self.model.eval()
-        
-        images, labels = data_loader.load_set( 
-            sample_path=sample_path,
-            label_path=label_path
-        )
-
-        images = torch.from_numpy(images).unsqueeze(1).float().div_(255.0)
-        labels= torch.from_numpy(labels).long()
-
-        loss_func = nn.CrossEntropyLoss(reduction="sum")
-
-        total_loss = 0.0
-        total_correction = 0
-        total_samples = 0
-
-        batch_generator = data_loader.BatchGenerator(
-            samples=images,
-            labels=labels,
-            batch_size=batch_size,
-            shuffle=False
-        )
-
-        with torch.no_grad():
-
-            for batch in tqdm(batch_generator, total=len(batch_generator), desc="Running test..."):
-                batch_images, batch_labels = batch
-
-                batch_images = batch_images.to(self.device)
-                batch_labels = batch_labels.to(self.device)
-
-
-                logits = self.model(batch_images)
-
-                total_loss += loss_func(logits, batch_labels).item()
-                total_correction += (logits.argmax(dim=1) == batch_labels).sum().item()
-                total_samples += batch_labels.size(0)
-
-        if total_samples == 0:
-            raise RuntimeError("no sample to evaluate, check dataset paths.")
-
-        result = {
-            "loss": total_loss / total_samples,
-            "accuracy": total_correction / total_samples,
-            "num_samples": total_samples,
-        }
-
-        print(
-            f"* test loss is {result['loss']:.4f} | "
-            f"accuracy {result['accuracy']:.2%} ({total_correction}/{total_samples})"
-        )
-
-        return result
+        checkpoint_path: Path,
+        data: Path,
+        epochs: int = 30,
+        imgsz: int = 640,
+        batch: int = 16,
+        workers: int = 8,
+    ) -> dict:
+        self.load_checkpoint(checkpoint_path)
+        self.weights = checkpoint_path
+        return self.train(data, epochs=epochs, imgsz=imgsz, batch=batch, workers=workers)
 
 
 def build_argument_parser() -> argparse.ArgumentParser:
-    parser  = argparse.ArgumentParser(
+    parser = argparse.ArgumentParser(
         prog="dl_model.model.scripts.train",
-        description="Trainer for classifier: test-only or full train-test run."
+        description="Trainer for the YOLO hand detector: test-only or full train-test run.",
     )
 
     parser.add_argument(
         "--mode",
         choices=("testonly", "full"),
         default="full",
-        help="testonly: only load checkpoint and run test; full: run train before test (default)."
+        help="testonly: only load checkpoint and run val; full: run train before val (default).",
     )
+    parser.add_argument("--data", type=Path, default=DATA_YAML)
+    parser.add_argument("--weights", default=DEFAULT_WEIGHTS)
+    parser.add_argument("--epochs", type=int, default=30)
+    parser.add_argument("--imgsz", type=int, default=640)
+    parser.add_argument("--batch", type=int, default=16)
+    parser.add_argument("--workers", type=int, default=8)
+    parser.add_argument("--device", default=None)
+    parser.add_argument("--name", default="hand_yolov8n_640")
 
     return parser
 
+
 def run_with_argument(args: argparse.Namespace) -> dict:
-    model = Classifier((28, 28))
-    
-    trainer = Trainer(model)
+    dataset = data_loader.load_dataset(args.data)
+    print(f"* train {len(dataset['train'])} | val {len(dataset['val'])} | classes {dataset['names']}")
+
+    trainer = Trainer(args.weights, args.device)
 
     if args.mode == "full":
         trainer.train(
-            sample_path=PATH_TO_IMAGES,
-            label_path=PATH_TO_LABELS,
-            batch_size=64,
-            epochs=30,
-            learning_rate=1e-3
+            data=args.data,
+            epochs=args.epochs,
+            imgsz=args.imgsz,
+            batch=args.batch,
+            workers=args.workers,
+            name=args.name,
         )
         trainer.save(CHECKPOINT)
-
         print(f"* checkpoint saved to {CHECKPOINT}")
+        trainer = Trainer(CHECKPOINT, args.device)
 
-        trainer = Trainer(model)
-
-    trainer.load_checkpoint(
-        CHECKPOINT,
-        only_model=True
-    )
-
-    result = trainer.test(
-        sample_path=PATH_TO_IMAGES_TEST,
-        label_path=PATH_TO_LABELS_TEST
-    )
-
-    return result
-
+    trainer.load_checkpoint(CHECKPOINT)
+    return trainer.test(args.data, split="val", imgsz=args.imgsz)
 
 
 if __name__ == "__main__":
     run_with_argument(build_argument_parser().parse_args())
-

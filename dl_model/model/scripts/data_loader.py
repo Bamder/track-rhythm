@@ -1,78 +1,93 @@
-import numpy
-import torch
-import math
+"""Dataset loading for the YOLO hand dataset.
 
-import numpy.typing as ntyping
+Same role as the original loader: read a split into samples and iterate it in
+batches. The body is swapped from the MNIST IDX format to the YOLO
+``images/`` + ``labels/`` layout, without changing the module's place in the
+pipeline.
+"""
+
+from __future__ import annotations
+
+import math
+import random
 
 from collections.abc import Iterator
 from pathlib import Path
 
-def load_byte_stream(
-        path : Path, 
-        dtype : ntyping.DTypeLike = numpy.uint8,
-        shape : tuple[int, ...] = (),
-        offset : int = 0,
-        read_count : int = -1
-    ) -> ntyping.NDArray:
-    ''' offset for bytes; shape and read_count for elements'''
+import yaml
 
-    per_record_size = math.prod(shape) if shape else 1
-    if read_count > 0 and read_count % per_record_size:
-        raise ValueError(f"read_count({read_count}) is not an integer multiple of pre-record size({per_record_size}).")
+IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
 
-    buffer = numpy.fromfile(path, dtype=dtype, offset=offset, count=read_count)
-    return buffer.reshape(-1, *shape)
 
-def load_set(sample_path : Path, label_path : Path):
+def load_dataset(data_yaml: Path | str) -> dict:
+    """Parse ``data.yaml`` and resolve its image lists."""
+    path = Path(data_yaml)
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
 
-    # image set header：4 * int32
-    image_magic, image_count, image_rows, image_cols = load_byte_stream(
-        path=sample_path, dtype=">i4", shape=(), read_count=4
-    ).tolist()
+    root = Path(data.get("path") or path.parent)
+    if not root.is_absolute():
+        root = (path.parent / root).resolve()
 
-    images = load_byte_stream(
-        path=sample_path, dtype=numpy.uint8, shape=(image_rows, image_cols), offset=4 * 4
+    names = data.get("names", {0: "hand"})
+    return {
+        "root": root,
+        "names": {int(key): value for key, value in names.items()},
+        "train": _resolve_images(root, data.get("train", "images/train")),
+        "val": _resolve_images(root, data.get("val", "images/val")),
+    }
+
+
+def _resolve_images(root: Path, value: str) -> list[Path]:
+    path = root / value
+    if path.is_file():
+        return [
+            (root / line.strip()).resolve()
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+    return sorted(
+        item.resolve()
+        for item in path.rglob("*")
+        if item.suffix.lower() in IMAGE_SUFFIXES
     )
 
-    # label set header：2 * int32
-    label_magic, label_count = load_byte_stream(
-        path=label_path, dtype=">i4", shape=(), read_count=2
-    ).tolist()
 
-    labels = load_byte_stream(
-        path=label_path, dtype=numpy.uint8, shape=(), offset=4 * 2
-    )
+def label_path(image_path: Path, root: Path) -> Path:
+    """Map ``images/<split>/x.jpg`` to ``labels/<split>/x.txt``."""
+    relative = image_path.resolve().relative_to(root)
+    parts = list(relative.parts)
+    index = parts.index("images") if "images" in parts else len(parts) - 1
+    parts[index] = "labels"
+    return (root / Path(*parts)).with_suffix(".txt")
 
-    return images, labels
+
+def load_split(data_yaml: Path | str, split: str = "train") -> list[tuple[Path, Path]]:
+    data = load_dataset(data_yaml)
+    return [(image, label_path(image, data["root"])) for image in data[split]]
 
 
 class BatchGenerator:
+    """Yield batches of ``(image, label)`` pairs."""
 
     def __init__(
-        self, 
-        samples : torch.Tensor, 
-        labels : torch.Tensor, 
-        batch_size : int, 
-        shuffle : bool = True, 
-        rand_generator : torch.Generator | None = None
+        self,
+        samples: list[tuple[Path, Path]],
+        batch_size: int,
+        shuffle: bool = True,
+        seed: int | None = None,
     ):
         self.samples = samples
-        self.labels = labels
         self.batch_size = batch_size
         self.shuffle = shuffle
-        self.rand_generator = rand_generator
-
-        self.num_usable = min(self.samples.size(0), self.labels.size(0))
+        self.rand_generator = random.Random(seed)
+        self.num_usable = len(samples)
 
     def __len__(self) -> int:
-        # batch number
         return math.ceil(self.num_usable / self.batch_size)
 
-    def __iter__(self) -> Iterator[tuple[torch.Tensor, torch.Tensor]]:
-
-        # generate random order
-        random_order_indices = torch.randperm(self.num_usable, generator=self.rand_generator) if self.shuffle else torch.arange(self.num_usable)
-        
-        for batch_start_index in range(0, self.num_usable, self.batch_size):
-            batch_indices = random_order_indices[batch_start_index:batch_start_index + self.batch_size]
-            yield self.samples[batch_indices], self.labels[batch_indices]
+    def __iter__(self) -> Iterator[list[tuple[Path, Path]]]:
+        order = list(range(self.num_usable))
+        if self.shuffle:
+            self.rand_generator.shuffle(order)
+        for start in range(0, self.num_usable, self.batch_size):
+            yield [self.samples[index] for index in order[start:start + self.batch_size]]

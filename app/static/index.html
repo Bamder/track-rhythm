@@ -3,28 +3,293 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Handwritten Digit Recognition</title>
-  <link rel="stylesheet" href="style.css">
+  <title>TrackRhythm</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='11' cy='16' r='6.5' fill='none' stroke='%233E6FF4' stroke-width='2'/%3E%3Ccircle cx='21' cy='16' r='6.5' fill='none' stroke='%23EF6A5B' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
-  <div class="app">
-    <div class="pad-panel">
-      <canvas id="pad" width="280" height="280"></canvas>
+  <main class="game-shell">
+    <canvas id="game" width="1280" height="720"></canvas>
+
+    <div class="hud">
+      <div class="hud-block">
+        <span class="hud-label">SCORE</span>
+        <span id="score">000000</span>
+      </div>
+      <div class="hud-block hud-center">
+        <span id="combo">0</span>
+        <span class="hud-label">COMBO</span>
+        <span id="judge" class="judge-pop" aria-hidden="true"></span>
+      </div>
+      <div class="hud-block hud-right">
+        <span class="hud-label">ACC</span>
+        <span id="accuracy">100.0%</span>
+      </div>
     </div>
 
-    <div class="panel">
-      <div id="result">
-        <div id="digit">?</div>
-        <div id="detail">Draw a digit from 0 to 9 on the black canvas</div>
+    <div id="camera-dock" class="camera-dock" hidden>
+      <div id="camera-status" class="camera-status" aria-live="polite">
+        <div class="camera-lane camera-lane-up">
+          <span>Upper:</span>
+          <strong id="camera-upper-state"></strong>
+        </div>
+        <div class="camera-lane camera-lane-down">
+          <span>Lower:</span>
+          <strong id="camera-lower-state"></strong>
+        </div>
       </div>
-
-      <div class="actions">
-        <button id="clear">Clear</button>
-        <button id="predict">Recognize</button>
+      <div id="camera-card" class="camera-card">
+        <video id="camera-video" playsinline muted autoplay></video>
+        <canvas id="camera-overlay" width="320" height="180"></canvas>
+        <span id="camera-badge" class="camera-badge">LIVE</span>
       </div>
     </div>
-  </div>
 
-  <script src="app.js"></script>
+    <pre id="debug" class="debug" hidden></pre>
+
+    <section id="countdown-overlay" class="countdown-overlay" hidden aria-live="assertive" aria-atomic="true">
+      <div class="countdown">
+        <span id="countdown-number" class="countdown-number">3</span>
+        <span class="countdown-label">GET READY</span>
+      </div>
+    </section>
+
+    <section id="start-overlay" class="overlay start-overlay">
+      <div class="key-legend" aria-hidden="true">
+        <span class="key-chip">
+          <kbd>F</kbd>
+          <svg class="lane-icon" viewBox="0 0 40 22">
+            <line x1="2" y1="7" x2="38" y2="7"/>
+            <line x1="2" y1="15" x2="38" y2="15"/>
+            <circle class="dot-up" cx="20" cy="7" r="3.4"/>
+          </svg>
+        </span>
+        <span class="key-chip">
+          <kbd>J</kbd>
+          <svg class="lane-icon" viewBox="0 0 40 22">
+            <line x1="2" y1="7" x2="38" y2="7"/>
+            <line x1="2" y1="15" x2="38" y2="15"/>
+            <circle class="dot-down" cx="20" cy="15" r="3.4"/>
+          </svg>
+        </span>
+      </div>
+
+      <div class="gesture-legend" aria-hidden="true">
+        <span class="gesture-chip">
+          <svg class="gesture-hand" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16.5 41c-4.3 0-6.9-3.5-6.9-8V20.6a2.3 2.3 0 0 1 4.6 0v5.1V14.5a2.3 2.3 0 0 1 4.6 0v9.5V11.7a2.3 2.3 0 0 1 4.6 0v11.9V16a2.3 2.3 0 0 1 4.6 0v12.9c0 7.1-4.4 12.1-11.5 12.1Z"/>
+          </svg>
+          <span class="gesture-arrow">↓</span>
+          <span class="gesture-copy"><strong>TAP / HOLD</strong><small>move hand down</small></span>
+        </span>
+        <span class="gesture-chip gesture-map">LEFT → UP<br>RIGHT → DOWN</span>
+      </div>
+
+      <button id="settings-open" class="settings-open" aria-label="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="3.2"/>
+          <path d="M19.4 13.2a7.7 7.7 0 0 0 0-2.4l2-1.5-2-3.4-2.3 1a7.5 7.5 0 0 0-2-1.2L14.7 3h-4l-.4 2.7a7.5 7.5 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5a7.7 7.7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-1a7.5 7.5 0 0 0 2 1.2l.4 2.7h4l.4-2.7a7.5 7.5 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5Z"/>
+        </svg>
+      </button>
+
+      <div class="stage-area">
+        <header class="jukebox-brand">
+          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <circle cx="11" cy="16" r="6.5"/>
+            <circle cx="21" cy="16" r="6.5"/>
+          </svg>
+          <span>TRACKRHYTHM</span>
+        </header>
+
+        <div class="fan" id="fan" role="group" aria-label="Song covers">
+          <div class="fan-guides" aria-hidden="true"></div>
+
+          <button class="cover tone-gold" data-cover="0">
+            <svg class="cover-art" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 17.5V5.5l6-2v12"/>
+              <circle cx="3.5" cy="17.5" r="2.5"/>
+              <circle cx="9.5" cy="15.5" r="2.5"/>
+              <path d="M15 17.5V5.5l6-2v12" opacity=".45"/>
+              <circle cx="13.5" cy="17.5" r="2.5" opacity=".45"/>
+              <circle cx="19.5" cy="15.5" r="2.5" opacity=".45"/>
+            </svg>
+            <span class="cover-no" aria-hidden="true">01</span>
+            <span class="cover-title" aria-hidden="true"></span>
+            <span class="cover-play" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M9 6.6 18 12 9 17.4Z"/></svg>
+            </span>
+          </button>
+
+          <button class="cover tone-ink" data-cover="1">
+            <svg class="cover-art" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 19V7l4-2v14"/>
+              <path d="M10 19V6l4-2v15"/>
+              <path d="M16 19V8l4-2v13"/>
+              <path d="M4 19h16"/>
+            </svg>
+            <span class="cover-no" aria-hidden="true">02</span>
+            <span class="cover-title" aria-hidden="true"></span>
+            <span class="cover-play" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M9 6.6 18 12 9 17.4Z"/></svg>
+            </span>
+          </button>
+
+          <button class="cover tone-gold" data-cover="2">
+            <svg class="cover-art" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3.5a5.5 5.5 0 0 0-5.5 5.5v3.2L4.5 16h15L17.5 12.2V9A5.5 5.5 0 0 0 12 3.5Z"/>
+              <path d="M9.8 18.2a2.4 2.4 0 0 0 4.4 0"/>
+              <path d="M12 1.8v1.7"/>
+            </svg>
+            <span class="cover-no" aria-hidden="true">03</span>
+            <span class="cover-title" aria-hidden="true"></span>
+            <span class="cover-play" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M9 6.6 18 12 9 17.4Z"/></svg>
+            </span>
+          </button>
+
+          <button class="cover tone-down" data-cover="3">
+            <svg class="cover-art" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M13 2 5 14h6l-1 8 9-13h-6l1-7Z"/>
+            </svg>
+            <span class="cover-no" aria-hidden="true">04</span>
+            <span class="cover-title" aria-hidden="true"></span>
+            <span class="cover-play" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M9 6.6 18 12 9 17.4Z"/></svg>
+            </span>
+          </button>
+
+          <button class="cover tone-up" data-cover="4">
+            <svg class="cover-art" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 18c4 0 4-4 8-4s4 4 8 4"/>
+              <path d="M4 12c4 0 4-4 8-4s4 4 8 4"/>
+              <path d="M4 6c4 0 4-4 8-4s4 4 8 4"/>
+            </svg>
+            <span class="cover-no" aria-hidden="true">05</span>
+            <span class="cover-title" aria-hidden="true"></span>
+            <span class="cover-play" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M9 6.6 18 12 9 17.4Z"/></svg>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <footer class="deck-bar">
+        <button id="cover-prev" class="deck-btn" aria-label="Rotate counterclockwise">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/>
+            <path d="M3.5 4.5v5.5H9"/>
+          </svg>
+        </button>
+
+        <button id="start" class="play-pin" aria-label="Start game">
+          <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 6.6 18 12 9 17.4Z"/>
+          </svg>
+          <svg class="icon-loading" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 8a8 8 0 0 0-13.5-2.5L4 8"/>
+            <path d="M4 4v4h4"/>
+            <path d="M4 16a8 8 0 0 0 13.5 2.5L20 16"/>
+            <path d="M20 20v-4h-4"/>
+          </svg>
+        </button>
+
+        <button id="cover-next" class="deck-btn" aria-label="Rotate clockwise">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1"/>
+            <path d="M20.5 4.5v5.5H15"/>
+          </svg>
+        </button>
+      </footer>
+
+      <p id="loading" class="loading"></p>
+    </section>
+
+    <section id="pause-overlay" class="overlay" hidden>
+      <div class="panel">
+        <p class="eyebrow">PAUSED</p>
+        <h2 id="pause-title">Paused</h2>
+        <p id="pause-message" class="hint"></p>
+        <div class="actions pause-actions">
+          <button id="resume" class="primary">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.6 18 12 9 17.4Z"/></svg>
+            Resume
+          </button>
+          <button id="pause-settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.2"/>
+              <path d="M19.4 13.2a7.7 7.7 0 0 0 0-2.4l2-1.5-2-3.4-2.3 1a7.5 7.5 0 0 0-2-1.2L14.7 3h-4l-.4 2.7a7.5 7.5 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5a7.7 7.7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-1a7.5 7.5 0 0 0 2 1.2l.4 2.7h4l.4-2.7a7.5 7.5 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5Z"/>
+            </svg>
+            Settings
+          </button>
+          <button id="pause-restart">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 12a8 8 0 1 1-2.4-5.7"/>
+              <path d="M20 4.5v5h-5"/>
+            </svg>
+            Restart
+          </button>
+          <button id="pause-exit">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7"/>
+              <path d="M8 12h11"/>
+            </svg>
+            Quit
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section id="result-overlay" class="overlay" hidden>
+      <div class="panel">
+        <p class="eyebrow">RESULT</p>
+        <h2>Results</h2>
+        <div class="result-row"><span>SCORE</span><strong id="result-score">000000</strong></div>
+        <div class="result-row"><span>MAX COMBO</span><strong id="result-combo">0</strong></div>
+        <div class="result-row"><span>ACCURACY</span><strong id="result-accuracy">100.0%</strong></div>
+        <p id="result-counts" class="hint"></p>
+        <div class="actions">
+          <button id="result-restart" class="primary">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 12a8 8 0 1 1-2.4-5.7"/>
+              <path d="M20 4.5v5h-5"/>
+            </svg>
+            Play Again
+          </button>
+          <button id="result-exit">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 6.5h16"/>
+              <path d="M4 12h16"/>
+              <path d="M4 17.5h10"/>
+            </svg>
+            Back to Selection
+          </button>
+        </div>
+        <p class="hint"><a href="tools/anchors.html">Anchor Tool</a></p>
+      </div>
+    </section>
+    <section id="settings-overlay" class="overlay settings-overlay" hidden>
+      <div class="panel settings-panel">
+        <p class="eyebrow">SETTINGS</p>
+        <h2>Control mode</h2>
+        <div class="mode-picker" role="radiogroup" aria-label="Control mode">
+          <button class="mode-option" type="button" data-mode="keyboard" role="radio" aria-checked="false">
+            <span class="mode-title">Keyboard</span>
+            <span class="mode-copy">F / J lanes</span>
+          </button>
+          <button class="mode-option" type="button" data-mode="gesture" role="radio" aria-checked="false">
+            <span class="mode-title">Gesture</span>
+            <span class="mode-copy">Camera + hand motion</span>
+          </button>
+        </div>
+        <p id="settings-hint" class="hint"></p>
+        <div class="actions">
+          <button id="settings-apply" class="primary" type="button">Apply</button>
+          <button id="settings-close" type="button">Close</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/app/main.js?v=17"></script>
 </body>
 </html>

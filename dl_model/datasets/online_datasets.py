@@ -1,31 +1,24 @@
-from pathlib import Path
+"""Thin entry point for the dataset operation scripts.
 
-from PIL import Image
-from torchvision import datasets, transforms
+The implementation lives under ``dl_model/datasets/scripts/``:
 
-HERE = Path(__file__).resolve().parent
-DATA_ROOT = HERE / "data"
-PREVIEW_DIR = HERE / "preview"
+- ``commands/``: download / prepare / build / preview CLI layers
+- ``sources/``: per-source prepare adapters (HaGRID, IPN, AMI, LFW/COCO)
+- ``sources/exporters/``: reusable raw-data exporters moved from the old
+  DevTools pipeline
 
-transform = transforms.ToTensor()
+This module stays import-compatible with the rest of the project; in
+particular, ``dl_model.model.scripts.train`` imports ``DATA_YAML`` from here.
+"""
 
-train_set = datasets.MNIST(root=DATA_ROOT,
-                           train=True,
-                           download=True,
-                           transform=transform)
+from __future__ import annotations
 
-test_set = datasets.MNIST(root=DATA_ROOT,
-                          train=False,
-                          download=True,
-                          transform=transform)
+from .scripts.cli import main
+from .scripts.common import ensure_dataset
+from .scripts.paths import DATA_YAML
 
-def export_preview(number:int, dataset):
-    PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
+__all__ = ["DATA_YAML", "ensure_dataset", "main"]
 
-    for i in range(number):
-        Image.fromarray(dataset.data[i].numpy()).save(
-            PREVIEW_DIR / f"sample_{i}_{dataset.targets[i]}.png"
-        )
 
 if __name__ == "__main__":
-    export_preview(10, train_set)
+    raise SystemExit(main())

@@ -1,1 +1,1 @@
-"""Model definition and training scripts."""
+"""Model structure for the hand detector."""

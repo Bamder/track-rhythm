@@ -23,16 +23,10 @@ if errorlevel 1 (
     exit /b 1
 )
 
-%PYTHON% -c "import fastapi, uvicorn, torch, PIL, numpy" >nul 2>nul
+%PYTHON% -c "import fastapi, uvicorn, websockets, torch, torchvision, PIL, numpy, ultralytics" >nul 2>nul
 if errorlevel 1 (
     echo [ERROR] Missing dependencies. Run:
-    echo     %PYTHON% -m pip install fastapi uvicorn torch pillow numpy
-    pause
-    exit /b 1
-)
-
-if not exist "dl_model\checkpoints\mnist_classifier.pt" (
-    echo [ERROR] Model checkpoint not found: dl_model\checkpoints\mnist_classifier.pt
+    echo     %PYTHON% -m pip install -r requirements.txt
     pause
     exit /b 1
 )
@@ -41,8 +35,10 @@ set "UVICORN_ARGS=app.main:app --host %HOST% --port %PORT%"
 if "%RELOAD%"=="1" set "UVICORN_ARGS=%UVICORN_ARGS% --reload"
 
 echo ================================================
-echo  Handwritten Digit Recognition
-echo  URL: http://%HOST%:%PORT%
+echo  TrackRhythm
+echo  Game:   http://%HOST%:%PORT%/?mode=gesture
+echo  ChartMaker: run ChartMaker\start.bat (port 8001)
+echo  Keys: F = upper lane, J = lower lane
 echo  Press Ctrl+C to stop the server
 echo ================================================
 echo.

@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TrackRhythm ChartMaker</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='11' cy='16' r='6.5' fill='none' stroke='%233E6FF4' stroke-width='2'/%3E%3Ccircle cx='21' cy='16' r='6.5' fill='none' stroke='%23EF6A5B' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="app">
+  <header class="app-menubar">
+    <div class="app-brand">
+      <span class="app-mark">TR</span>
+      <span>TrackRhythm <strong>ChartMaker</strong></span>
+    </div>
+
+    <nav class="app-menu" aria-label="Application menu">
+      <div class="menu-item" data-menu>
+        <button class="menu-trigger" type="button">File</button>
+        <div class="menu-popover">
+          <button type="button" data-menu-action="new">New chart</button>
+          <button type="button" data-menu-action="open">Open chart…</button>
+          <button type="button" data-menu-action="save">Save chart</button>
+          <button type="button" data-menu-action="refresh">Refresh chart list</button>
+          <div class="menu-separator"></div>
+          <button type="button" data-menu-action="import">Import JSON…</button>
+          <button type="button" data-menu-action="download">Download JSON</button>
+          <button type="button" data-menu-action="copy">Copy JSON</button>
+        </div>
+      </div>
+
+      <div class="menu-item" data-menu>
+        <button class="menu-trigger" type="button">Edit</button>
+        <div class="menu-popover">
+          <button type="button" data-menu-action="undo">Undo</button>
+          <button type="button" data-menu-action="delete-note">Delete selected note</button>
+          <button type="button" data-menu-action="clear-notes">Clear all notes</button>
+        </div>
+      </div>
+
+      <div class="menu-item" data-menu>
+        <button class="menu-trigger" type="button">Music</button>
+        <div class="menu-popover">
+          <button type="button" data-menu-action="media">Music Source…</button>
+          <button type="button" data-menu-action="load-audio">Load audio file…</button>
+          <button type="button" data-menu-action="focus-music">Choose synthesized score…</button>
+          <div class="menu-separator"></div>
+          <button type="button" data-menu-action="clear-music">Clear music source</button>
+        </div>
+      </div>
+
+      <div class="menu-item" data-menu>
+        <button class="menu-trigger" type="button">View</button>
+        <div class="menu-popover">
+          <button type="button" data-menu-action="toggle-sidebar">Toggle sidebar</button>
+          <button type="button" data-menu-action="zoom-in">Zoom in</button>
+          <button type="button" data-menu-action="zoom-out">Zoom out</button>
+          <button type="button" data-menu-action="toggle-loop">Toggle loop</button>
+        </div>
+      </div>
+
+      <div class="menu-item" data-menu>
+        <button class="menu-trigger" type="button">Help</button>
+        <div class="menu-popover menu-help">
+          <p><kbd>Space</kbd> play/pause</p>
+          <p><kbd>←</kbd>/<kbd>→</kbd> step one beat</p>
+          <p><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo</p>
+          <p><kbd>Delete</kbd> remove selected note</p>
+          <p>Drag the waveform to seek. Drag the seek bar to scrub.</p>
+        </div>
+      </div>
+    </nav>
+
+    <div class="menubar-right">
+      <span id="server-state" class="cm-server-state">Connecting...</span>
+      <button id="sidebar-toggle" class="menubar-button" type="button">Hide sidebar</button>
+    </div>
+  </header>
+
+  <div id="app-body" class="app-body">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-tabs" role="tablist" aria-label="ChartMaker panels">
+        <button class="sidebar-tab is-active" type="button" data-sidebar-target="track">Track</button>
+        <button class="sidebar-tab" type="button" data-sidebar-target="timing">Timing</button>
+        <button class="sidebar-tab" type="button" data-sidebar-target="calibrate">Calibrate</button>
+        <button class="sidebar-tab" type="button" data-sidebar-target="notes">Notes</button>
+        <button class="sidebar-tab" type="button" data-sidebar-target="export">Export</button>
+      </div>
+
+      <div class="sidebar-scroll">
+        <section class="side-panel is-active" data-sidebar-panel="track">
+          <div class="side-heading">
+            <h2>Track</h2>
+          </div>
+
+          <div class="selected-files" aria-live="polite">
+            <div class="selected-heading">Selected</div>
+            <div class="selected-row">
+              <span>Chart</span>
+              <strong id="selected-chart">Unsaved</strong>
+            </div>
+            <div class="selected-row">
+              <span>Music</span>
+              <strong id="selected-music">None (demo)</strong>
+            </div>
+          </div>
+
+          <label class="field">
+            Title
+            <input id="title" type="text" value="Untitled" autocomplete="off">
+          </label>
+
+          <label class="field">
+            Duration (seconds)
+            <input id="duration" type="number" min="1" step="0.1" value="60">
+          </label>
+
+          <p class="hint">
+            Use <strong>Music › Music Source…</strong> to choose either a real audio file or a
+            synthesized score, and <strong>File › Open chart…</strong> to open a saved chart.
+          </p>
+        </section>
+
+        <section class="side-panel" data-sidebar-panel="timing" hidden>
+          <div class="side-heading">
+            <h2>Timing</h2>
+          </div>
+
+          <label class="field">
+            Timing mode
+            <select id="timing-mode">
+              <option value="grid">grid</option>
+              <option value="anchored">anchored</option>
+            </select>
+          </label>
+
+          <label class="field">
+            BPM
+            <input id="bpm" type="number" min="1" step="0.01" value="120">
+          </label>
+
+          <label class="field">
+            Beats per bar
+            <input id="beats" type="number" min="1" step="1" value="4">
+          </label>
+
+          <label class="field">
+            Intro offset (ms) <span class="cm-optional">(grid only)</span>
+            <input id="intro" type="number" min="0" step="1" value="0">
+          </label>
+
+          <div id="anchor-panel" class="cm-anchor-panel" hidden>
+            <div class="cm-anchor-head">
+              <strong>Timing anchors</strong>
+              <span class="cm-chart-meta">
+                Bar 0 is the first downbeat. Audio ms is where that bar starts; anchors must increase.
+              </span>
+            </div>
+            <div class="tool-row">
+              <button id="add-anchor" type="button">Add anchor at playhead</button>
+              <button id="fill-anchors" type="button">Fill every bar</button>
+            </div>
+            <div class="cm-anchor-table-wrap">
+              <table class="cm-anchor-table">
+                <thead>
+                  <tr><th>Bar</th><th>Audio ms</th><th></th></tr>
+                </thead>
+                <tbody id="anchor-list"></tbody>
+              </table>
+            </div>
+            <p id="anchor-status" class="cm-chart-meta"></p>
+          </div>
+
+          <p class="hint">
+            grid uses a fixed BPM. anchored uses bar-by-bar audio times for real recordings with tempo drift.
+          </p>
+        </section>
+
+        <section class="side-panel" data-sidebar-panel="calibrate" hidden>
+          <div class="side-heading">
+            <h2>Calibrate</h2>
+          </div>
+
+          <div class="side-block">
+            <span class="cm-cal-label">Tap BPM</span>
+            <button id="tap-bpm" class="cm-tap-button" type="button">
+              Tap BPM <span id="tap-count" class="cm-count">0</span>
+            </button>
+            <span id="tap-hint" class="cm-chart-meta">Tap at least twice on the beat.</span>
+          </div>
+
+          <div class="side-block">
+            <span class="cm-cal-label">Beat 0 offset</span>
+            <div class="cm-inline cm-offset-controls">
+              <button id="offset-minus-10" type="button">−10 ms</button>
+              <button id="offset-minus-1" type="button">−1 ms</button>
+              <strong id="offset-display" class="cm-offset-value">0 ms</strong>
+              <button id="offset-plus-1" type="button">+1 ms</button>
+              <button id="offset-plus-10" type="button">+10 ms</button>
+            </div>
+            <span class="cm-chart-meta">Nudge while looping a bar to align the grid to the recording.</span>
+          </div>
+
+          <div class="side-block">
+            <span class="cm-cal-label">Loop</span>
+            <div class="cm-loop-controls">
+              <label class="cm-check">
+                <input id="loop-enabled" type="checkbox">
+                Loop
+              </label>
+              <label class="cm-loop-field">A <input id="loop-start" type="number" min="0" step="0.25" value="0"></label>
+              <label class="cm-loop-field">B <input id="loop-end" type="number" min="0" step="0.25" value="4"></label>
+            </div>
+            <div class="cm-inline cm-loop-actions">
+              <button id="set-loop-start" type="button" title="Set A to the playhead">Set A</button>
+              <button id="set-loop-end" type="button" title="Set B to the playhead">Set B</button>
+              <button id="clear-loop" type="button">Clear</button>
+            </div>
+            <span class="cm-chart-meta">Click or drag the waveform to seek; A/B are in beats.</span>
+          </div>
+        </section>
+
+        <section class="side-panel" data-sidebar-panel="notes" hidden>
+          <div class="side-heading">
+            <h2>Notes <span id="note-count" class="cm-count">0</span></h2>
+          </div>
+          <ul id="note-list" class="cm-note-list"></ul>
+          <p id="note-empty" class="hint">No notes yet.</p>
+          <p class="hint">Click a lane to add a note. Select a note and press Delete to remove it.</p>
+        </section>
+
+        <section class="side-panel" data-sidebar-panel="export" hidden>
+          <div class="side-heading">
+            <h2>Export</h2>
+          </div>
+
+          <label class="field">
+            Save chart
+            <div class="cm-inline">
+              <input id="save-name" type="text" value="new-chart" placeholder="my-song" autocomplete="off">
+              <button id="save-chart" type="button" class="primary">Save</button>
+            </div>
+            <span class="cm-chart-meta">Letters, numbers, dots, dashes, and underscores.</span>
+          </label>
+
+          <div id="validation" class="cm-validation"></div>
+
+          <div class="tool-row cm-actions">
+            <button id="download" class="primary" type="button" disabled>Download JSON</button>
+            <button id="copy" type="button" disabled>Copy JSON</button>
+          </div>
+
+          <textarea id="output" class="tool-output cm-json" readonly placeholder="Exported chart JSON will appear here"></textarea>
+        </section>
+      </div>
+    </aside>
+
+    <main class="editor-area">
+      <div class="editor-toolbar">
+        <div class="transport">
+          <button id="play" class="primary cm-play" type="button">Play</button>
+          <button id="stop" type="button">Stop</button>
+        </div>
+
+        <label class="cm-control">
+          Tool
+          <select id="tool">
+            <option value="tap">Tap</option>
+            <option value="hold">Hold</option>
+          </select>
+        </label>
+
+        <label class="cm-control">
+          Snap
+          <select id="snap">
+            <option value="1">1/1</option>
+            <option value="2">1/2</option>
+            <option value="4" selected>1/4</option>
+            <option value="8">1/8</option>
+          </select>
+        </label>
+
+        <span class="cm-toolbar-group">
+          <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+          <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+        </span>
+
+        <button id="undo" type="button">Undo</button>
+        <button id="clear" type="button">Clear Notes</button>
+
+        <span id="clock" class="cm-clock">0.000s / 60.000s · beat 0.00</span>
+      </div>
+
+      <div id="seekbar" class="cm-seek" role="slider" tabindex="0" aria-label="Playback position">
+        <div id="seek-fill" class="cm-seek-fill"></div>
+        <div id="seek-handle" class="cm-seek-handle"></div>
+      </div>
+
+      <div class="editor-meta">
+        <div class="cm-preview-bar">
+          <span class="cm-preview-label">PREVIEW</span>
+          <strong id="preview-name">none</strong>
+        </div>
+        <span class="editor-hint">click lanes to place · drag waveform to seek · <kbd>Space</kbd> play/pause</span>
+      </div>
+
+      <div class="canvas-stage">
+        <canvas id="editor" class="cm-canvas" aria-label="Chart editor timeline"></canvas>
+      </div>
+    </main>
+  </div>
+
+  <div id="open-dialog" class="modal" hidden>
+    <div class="modal-backdrop" data-close-open></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="open-dialog-title">
+      <div class="modal-header">
+        <h2 id="open-dialog-title">Open chart</h2>
+        <button id="open-dialog-close" class="modal-close" type="button" aria-label="Close">×</button>
+      </div>
+
+      <label class="field">
+        Saved charts
+        <select id="chart-select">
+          <option value="">Loading charts...</option>
+        </select>
+      </label>
+      <span id="chart-meta" class="cm-chart-meta"></span>
+
+      <div class="tool-row">
+        <button id="open-chart" class="primary" type="button">Open</button>
+        <button id="refresh-charts" type="button">Refresh</button>
+        <button id="open-dialog-cancel" type="button">Cancel</button>
+      </div>
+
+      <div class="menu-separator"></div>
+
+      <label class="field">
+        Import JSON file <span class="cm-optional">(offline fallback)</span>
+        <span class="file-control">
+          <input id="chart-file" class="file-input" type="file" accept="application/json,.json">
+          <span class="file-button">Choose JSON</span>
+          <span id="chart-name" class="file-name">No file selected</span>
+        </span>
+      </label>
+      <p class="hint">
+        Imported JSON is loaded into the editor but is not saved to the server until you use
+        <strong>File › Save chart</strong>.
+      </p>
+    </div>
+  </div>
+
+  <div id="media-dialog" class="modal" hidden>
+    <div class="modal-backdrop" data-close-media></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="media-dialog-title">
+      <div class="modal-header">
+        <h2 id="media-dialog-title">Music Source</h2>
+        <button id="media-dialog-close" class="modal-close" type="button" aria-label="Close">×</button>
+      </div>
+
+      <div class="source-options" role="radiogroup" aria-label="Music source type">
+        <label class="source-option">
+          <input type="radio" name="music-source" value="none" checked>
+          <span>
+            <strong>None</strong>
+            <small>Use the built-in demo click/bass track.</small>
+          </span>
+        </label>
+        <label class="source-option">
+          <input type="radio" name="music-source" value="audio">
+          <span>
+            <strong>Audio file</strong>
+            <small>A real recording, decoded by the browser and stored under app/static/audio/.</small>
+          </span>
+        </label>
+        <label class="source-option">
+          <input type="radio" name="music-source" value="score">
+          <span>
+            <strong>Synthesized score</strong>
+            <small>A JSON score (timbre and note parts) under tracks/music, rendered by Web Audio.</small>
+          </span>
+        </label>
+      </div>
+
+      <div id="audio-source-fields" hidden>
+        <label class="field">
+          Audio file <span class="cm-optional">(real recording; uploads to app/static/audio)</span>
+          <span class="file-control">
+            <input id="audio-file" class="file-input" type="file" accept="audio/*">
+            <span class="file-button">Choose File</span>
+            <span id="audio-name" class="file-name">No file selected</span>
+          </span>
+        </label>
+
+        <label class="field">
+          Audio path
+          <input id="audio-path" type="text" list="audio-options" placeholder="audio/track.ogg" autocomplete="off">
+          <datalist id="audio-options"></datalist>
+        </label>
+      </div>
+
+      <div id="score-source-fields" hidden>
+        <label class="field">
+          Import score JSON <span class="cm-optional">(uploads to tracks/music)</span>
+          <span class="file-control">
+            <input id="music-json-file" class="file-input" type="file" accept="application/json,.json">
+            <span class="file-button">Choose JSON</span>
+            <span id="music-json-name" class="file-name">No file selected</span>
+          </span>
+        </label>
+
+        <label class="field">
+          Synthesized score <span class="cm-optional">(tracks/music JSON)</span>
+          <input id="music-file" type="text" list="music-options" placeholder="music/track.json" autocomplete="off">
+          <datalist id="music-options"></datalist>
+        </label>
+      </div>
+
+      <p id="no-source-hint" class="hint">
+        No source selected. The chart will use the game's built-in synthesized demo track.
+      </p>
+
+      <div class="tool-row">
+        <button type="button" data-menu-action="clear-music">Clear music source</button>
+        <button id="media-dialog-done" class="primary" type="button">Done</button>
+      </div>
+
+      <p class="hint">
+        A chart uses one source: real audio or a synthesized score. The other field is not
+        written when the chart is saved.
+      </p>
+    </div>
+  </div>
+
+  <footer class="app-statusbar">
+    <span id="status" class="app-status">Connecting to the ChartMaker backend...</span>
+    <span class="app-status-hint">File / Edit / Music / View menus · sidebar panels · drag the seek bar or waveform</span>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
