@@ -82,6 +82,30 @@ presenter = GamePresenter(chart, KeyboardSource(), chart_name)   # keyboard
 presenter = GamePresenter(chart, GestureSource(), chart_name)    # camera
 ```
 
+The component wiring has one explicit selection point:
+
+```text
+Browser (thin client)
+  │  /ws/game?mode=keyboard|gesture
+  │  key / binary frame / sync
+  ▼
+app/transport/ws.py
+  │  source = create_input_source(mode)
+  │            ↑
+  │     app/game/input/registry.py
+  ▼
+GameSession
+  │  injects input source
+  ▼
+GamePresenter
+  ├─ InputSource (KeyboardSource | GestureSource)
+  │    └─ handle(message) → InputResult(events, visual)
+  ├─ GameModel (chart / judge / score / hold)
+  └─ GameView ──► snapshot / vision ──► Browser
+```
+
+`ws.py` creates the source; `GameSession` injects it into `GamePresenter` through the constructor; the presenter creates the model and view. The presenter, model, view, and browser renderer contain no keyboard/gesture branches. A new direction is one `InputSource` implementation plus one `registry.py` entry.
+
 - `app/game/domain/` is pure domain logic: no FastAPI, no WebSocket, no PyTorch.
 - `app/transport/` owns WebSocket and binary-frame transport; `app/game/session.py` translates messages into presenter actions.
 - `GamePresenter` orchestrates `InputSource` → `GameModel` → `GameView` without parsing transport message types.
@@ -110,7 +134,7 @@ pip install torch torchvision pillow numpy tqdm ultralytics opencv-python
 start.bat
 ```
 
-Open <http://127.0.0.1:8000>. The server and chart loader must be available; `start.bat` reports any missing core dependency.
+Open <http://127.0.0.1:18473>. The server and chart loader must be available; `start.bat` reports any missing core dependency.
 
 ### Controls
 
@@ -263,7 +287,7 @@ python -m pip install -r requirements.txt
 python -m uvicorn app.main:app --reload
 ```
 
-Open `http://127.0.0.1:8000/?mode=gesture`, allow camera access, and press Start. Left/right hands map to the up/down lanes by default. Switch modes from the top-right gear on the selection screen, or from Settings in the ESC pause menu; the selection-screen legend follows the active mode (F/J keys or hand gestures).
+Open `http://127.0.0.1:18473/?mode=gesture`, allow camera access, and press Start. Left/right hands map to the up/down lanes by default. Switch modes from the top-right gear on the selection screen, or from Settings in the ESC pause menu; the selection-screen legend follows the active mode (F/J keys or hand gestures).
 
 ### Controls
 
@@ -374,7 +398,7 @@ Configuration is code/script based; there is no `.env` file.
 |---|---|---|
 | `PYTHON` | `python` | Python interpreter; use a full path or conda environment as needed |
 | `HOST` | `127.0.0.1` | Bind host |
-| `PORT` | `8000` | Bind port |
+| `PORT` | `18473` | Bind port |
 | `RELOAD` | `1` | Uvicorn auto-reload on code changes |
 | `OPEN_BROWSER` | `1` | Open the game URL after startup |
 
@@ -424,10 +448,10 @@ start.bat
 Manual equivalent:
 
 ```bash
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+python -m uvicorn app.main:app --host 127.0.0.1 --port 18473 --reload
 ```
 
-Open <http://127.0.0.1:8000>. FastAPI serves the API under `/api`, the WebSocket at `/ws/game`, and the browser client from `/` (`app/static`, HTML mode).
+Open <http://127.0.0.1:18473>. FastAPI serves the API under `/api`, the WebSocket at `/ws/game`, and the browser client from `/` (`app/static`, HTML mode).
 
 Deployment notes:
 
@@ -533,7 +557,7 @@ Keep ChartMaker bound to `127.0.0.1`: its save and upload endpoints write files 
 }
 ```
 
-`bpm` is only the nominal grid for chart authoring; `anchors` describe each bar's real audio start. Generate or edit them with ChartMaker's anchored timing panel, or with the Anchor Tool at <http://127.0.0.1:8000/tools/anchors.html>.
+`bpm` is only the nominal grid for chart authoring; `anchors` describe each bar's real audio start. Generate or edit them with ChartMaker's anchored timing panel, or with the Anchor Tool at <http://127.0.0.1:18473/tools/anchors.html>.
 
 #### Music score
 
@@ -591,11 +615,11 @@ tracks/music/
 Open a chart directly:
 
 ```text
-http://127.0.0.1:8000/?chart=charts/canon-in-c.json
-http://127.0.0.1:8000/?chart=charts/canon-in-d.json
-http://127.0.0.1:8000/?chart=charts/la-campanella.json
-http://127.0.0.1:8000/?chart=charts/rush-eb.json
-http://127.0.0.1:8000/?chart=charts/updraft.json
+http://127.0.0.1:18473/?chart=charts/canon-in-c.json
+http://127.0.0.1:18473/?chart=charts/canon-in-d.json
+http://127.0.0.1:18473/?chart=charts/la-campanella.json
+http://127.0.0.1:18473/?chart=charts/rush-eb.json
+http://127.0.0.1:18473/?chart=charts/updraft.json
 ```
 
 ### Project Layout

@@ -86,6 +86,30 @@ presenter = GamePresenter(chart, KeyboardSource(), chart_name)   # 键盘
 presenter = GamePresenter(chart, GestureSource(), chart_name)    # 摄像头
 ```
 
+组件装配关系只有一个显式选择点：
+
+```text
+浏览器（瘦客户端）
+  │  /ws/game?mode=keyboard|gesture
+  │  key / 二进制帧 / sync
+  ▼
+app/transport/ws.py
+  │  source = create_input_source(mode)
+  │            ↑
+  │     app/game/input/registry.py
+  ▼
+GameSession
+  │  注入输入源
+  ▼
+GamePresenter
+  ├─ InputSource（KeyboardSource | GestureSource）
+  │    └─ handle(message) → InputResult(events, visual)
+  ├─ GameModel（谱面 / 判定 / 计分 / Hold）
+  └─ GameView ──► snapshot / vision ──► 浏览器
+```
+
+`ws.py` 创建输入源；`GameSession` 通过构造函数把它注入 `GamePresenter`；`GamePresenter` 创建模型和视图。Presenter、Model、View 以及浏览器渲染层都没有键盘/体感分支。新增一种输入方向只需要一个 `InputSource` 实现，并在 `registry.py` 注册。
+
 - `app/game/domain/` 是纯领域逻辑：不依赖 FastAPI、WebSocket 或 PyTorch。
 - `app/transport/` 负责 WebSocket 与二进制帧传输；`app/game/session.py` 把消息翻译成 Presenter 动作。
 - `GamePresenter` 负责编排 `InputSource` → `GameModel` → `GameView`，不解析传输层消息类型。
@@ -114,7 +138,7 @@ pip install torch torchvision pillow numpy tqdm ultralytics opencv-python
 start.bat
 ```
 
-打开 <http://127.0.0.1:8000>。服务端和谱面加载器必须可用；`start.bat` 会报告缺失的核心依赖。
+打开 <http://127.0.0.1:18473>。服务端和谱面加载器必须可用；`start.bat` 会报告缺失的核心依赖。
 
 ### 操作
 
@@ -267,7 +291,7 @@ python -m pip install -r requirements.txt
 python -m uvicorn app.main:app --reload
 ```
 
-打开 `http://127.0.0.1:8000/?mode=gesture`，允许摄像头，点击 Start。默认左手映射 `up`，右手映射 `down`。可在选择界面右上角齿轮，或 ESC 暂停菜单的 Settings 中切换模式；选择界面左上角的示意会跟随当前模式（F/J 按键或手势）。
+打开 `http://127.0.0.1:18473/?mode=gesture`，允许摄像头，点击 Start。默认左手映射 `up`，右手映射 `down`。可在选择界面右上角齿轮，或 ESC 暂停菜单的 Settings 中切换模式；选择界面左上角的示意会跟随当前模式（F/J 按键或手势）。
 
 ### 操作
 
@@ -378,7 +402,7 @@ numpy 2.3.4        tqdm 4.67.1
 |---|---|---|
 | `PYTHON` | `python` | Python 解释器；可改为完整路径或 conda 环境 |
 | `HOST` | `127.0.0.1` | 监听地址 |
-| `PORT` | `8000` | 监听端口 |
+| `PORT` | `18473` | 监听端口 |
 | `RELOAD` | `1` | 代码变更时自动重载 |
 | `OPEN_BROWSER` | `1` | 启动后自动打开游戏页面 |
 
@@ -428,10 +452,10 @@ start.bat
 等价的手动命令：
 
 ```bash
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+python -m uvicorn app.main:app --host 127.0.0.1 --port 18473 --reload
 ```
 
-打开 <http://127.0.0.1:8000>。FastAPI 在 `/api` 下提供 API，在 `/ws/game` 提供 WebSocket，并从 `/` 以 HTML 模式托管浏览器客户端（`app/static`）。
+打开 <http://127.0.0.1:18473>。FastAPI 在 `/api` 下提供 API，在 `/ws/game` 提供 WebSocket，并从 `/` 以 HTML 模式托管浏览器客户端（`app/static`）。
 
 部署说明：
 
@@ -537,7 +561,7 @@ app/static/audio/        上传/试听的真实录音
 }
 ```
 
-`bpm` 只是制谱用的名义网格；`anchors` 描述每个小节真实的音频起点。可通过 ChartMaker 的 anchored 时间面板生成/编辑，或使用 <http://127.0.0.1:8000/tools/anchors.html> 的锚点工具。
+`bpm` 只是制谱用的名义网格；`anchors` 描述每个小节真实的音频起点。可通过 ChartMaker 的 anchored 时间面板生成/编辑，或使用 <http://127.0.0.1:18473/tools/anchors.html> 的锚点工具。
 
 #### 音乐谱
 
@@ -595,11 +619,11 @@ tracks/music/
 直接打开谱面：
 
 ```text
-http://127.0.0.1:8000/?chart=charts/canon-in-c.json
-http://127.0.0.1:8000/?chart=charts/canon-in-d.json
-http://127.0.0.1:8000/?chart=charts/la-campanella.json
-http://127.0.0.1:8000/?chart=charts/rush-eb.json
-http://127.0.0.1:8000/?chart=charts/updraft.json
+http://127.0.0.1:18473/?chart=charts/canon-in-c.json
+http://127.0.0.1:18473/?chart=charts/canon-in-d.json
+http://127.0.0.1:18473/?chart=charts/la-campanella.json
+http://127.0.0.1:18473/?chart=charts/rush-eb.json
+http://127.0.0.1:18473/?chart=charts/updraft.json
 ```
 
 ### 项目结构
