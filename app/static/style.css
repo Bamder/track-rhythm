@@ -736,7 +736,15 @@ canvas {
 .gesture-copy {
   display: flex;
   flex-direction: column;
+  gap: 3px;
   line-height: 1.15;
+}
+
+.gesture-action {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  align-items: baseline;
+  gap: 6px;
 }
 
 .gesture-copy strong {
@@ -750,9 +758,24 @@ canvas {
 }
 
 .gesture-map {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
   font: 600 10px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
   color: var(--muted);
   letter-spacing: 0.02em;
+}
+
+.gesture-map b {
+  font-weight: 600;
+}
+
+.gesture-map .map-left {
+  color: var(--up);
+}
+
+.gesture-map .map-right {
+  color: var(--down);
 }
 
 .settings-open {

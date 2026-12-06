@@ -1,6 +1,6 @@
 const HINTS = {
   keyboard: "Keyboard: F for the up lane, J for the down lane.",
-  gesture: "Gesture: flick a hand down for tap; keep it low for hold.",
+  gesture: "Gesture: flick a hand down to tap; keep it down to hold.",
 };
 
 export function createSettings({ elements, mode, onApply }) {
