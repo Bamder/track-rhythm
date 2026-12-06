@@ -4,6 +4,7 @@ from typing import Any, Iterable, Mapping
 
 from app.game.domain.chart import Chart
 from app.game.domain.judge import JudgeEvent
+from app.game.input.base import VisualDiagnostics
 from app.game.model import GameModel
 
 
@@ -54,7 +55,7 @@ class GameView:
 
     def vision(
         self,
-        vision: dict[str, Any] | None,
+        vision: VisualDiagnostics | None,
         snapshot: dict[str, Any] | None = None,
         inputs: Iterable[Mapping[str, Any]] | None = None,
     ) -> dict[str, Any]:

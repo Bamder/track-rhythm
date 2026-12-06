@@ -2,10 +2,25 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, Literal, Mapping
+from typing import Any, Literal, TypedDict
 
 Lane = Literal["up", "down"]
 EventKind = Literal["tap", "hold"]
+
+
+class HandVisual(TypedDict):
+    """One tracked hand as serialized for the camera overlay."""
+
+    side: str
+    box: list[float]
+    active: bool
+
+
+class VisualDiagnostics(TypedDict):
+    """Optional per-frame tracking data sent alongside input events."""
+
+    hands: list[HandVisual]
+    trails: dict[str, list[tuple[float, float]]]
 
 
 @dataclass(frozen=True)
@@ -31,7 +46,7 @@ class InputResult:
     """Transport-agnostic result of feeding one message to an input source."""
 
     events: tuple[InputEvent, ...] = ()
-    visual: Mapping[str, Any] | None = None
+    visual: VisualDiagnostics | None = None
 
 
 class InputSource(ABC):

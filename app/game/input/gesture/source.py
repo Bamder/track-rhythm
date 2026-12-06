@@ -23,6 +23,7 @@ from app.game.input.base import (
     InputResult,
     InputSource,
     Lane,
+    VisualDiagnostics,
 )
 
 TRAIL_LENGTH = 48
@@ -65,7 +66,7 @@ class GestureSource(InputSource):
         self.held: dict[Lane, bool] = {"up": False, "down": False}
         self.frame_index = 0
         self.trails: dict[str, list[tuple[float, float]]] = {side: [] for side in SIDES}
-        self.last_vision: dict[str, Any] | None = None
+        self.last_vision: VisualDiagnostics | None = None
         self.last_frame_ms: float | None = None
 
     def prepare(self) -> None:
@@ -167,7 +168,7 @@ class GestureSource(InputSource):
             trail.append((round(center_x, 4), round(center_y, 4)))
             del trail[:-TRAIL_LENGTH]
 
-        self.last_vision = {
+        vision: VisualDiagnostics = {
             "hands": [
                 {
                     "side": hand.side,
@@ -178,6 +179,7 @@ class GestureSource(InputSource):
             ],
             "trails": {side: list(self.trails[side]) for side in SIDES},
         }
+        self.last_vision = vision
 
         events: list[InputEvent] = []
         for side, lane in self.side_to_lane.items():
