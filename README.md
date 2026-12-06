@@ -23,6 +23,42 @@ Today both directions are playable. `?mode=gesture` captures camera frames, rend
 
 Chart authoring lives in a separate **ChartMaker** application with its own backend and port. See [ChartMaker](#chartmaker-standalone-app).
 
+## Quick Start
+
+Requirements: Python 3.10+ and a modern browser. Gesture play also needs a camera and a secure context (`localhost` counts as secure).
+
+```bash
+python -m pip install -r requirements.txt
+python start.py
+```
+
+`start.py` is the recommended cross-platform launcher; it checks dependencies and prints the exact `pip install` command if any are missing. On Windows you can also double-click `start.bat`, which forwards to `start.py` and shows the same dependency hint on failure. To use a specific Python environment, run that interpreter directly (for example `C:\path\to\python.exe start.py`).
+
+Open either direction:
+
+| Direction | URL |
+|---|---|
+| Keyboard Game | <http://127.0.0.1:18473/?mode=keyboard> |
+| Gesture Sensing Game | <http://127.0.0.1:18473/?mode=gesture> |
+
+The selection screen lets you switch modes and charts. For gesture play, allow camera access and press Start; the bottom-right card shows the tracked hands.
+
+Common launcher options:
+
+```bash
+python start.py --port 9000        # change the port
+python start.py --no-reload        # disable auto-reload
+python start.py --no-browser       # do not open a browser
+```
+
+ChartMaker is optional and runs as a separate process:
+
+```bash
+python start.py chartmaker
+```
+
+Open <http://127.0.0.1:8001>. On Windows, `ChartMaker\start.bat` is the equivalent shortcut. See [ChartMaker](#chartmaker-standalone-app) for authoring details and [Deployment](#deployment) for LAN access.
+
 ## Model Pipeline
 
 The model package keeps the repository's original four-stage layout, with the body swapped from digit classification to hand detection:
@@ -131,19 +167,9 @@ GamePresenter
 
 Implemented (M0). Playable with `F` / `J`. This is the reference implementation of the shared core and the template the gesture direction must match.
 
-### Quick Start
+### Launch
 
-```bash
-pip install fastapi uvicorn websockets
-# optional: hand-center training/inference (dl_model)
-pip install torch torchvision pillow numpy tqdm ultralytics opencv-python
-```
-
-```bat
-start.bat
-```
-
-Open <http://127.0.0.1:18473>. The server and chart loader must be available; `start.bat` reports any missing core dependency.
+Install and start the server once with [Quick Start](#quick-start), then open <http://127.0.0.1:18473/?mode=keyboard>.
 
 ### Controls
 
@@ -289,14 +315,9 @@ holdout 201: 0 false frames
 
 The browser uploads 640 px **binary JPEG frames** at up to 60 fps (frame-paced with `requestVideoFrameCallback`); YOLOv8n inference is about 12 ms on the reference RTX 4060 Ti. The detector uses 640 px input on CUDA and 448 px on CPU by default.
 
-### Quick Start
+### Launch
 
-```powershell
-python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --reload
-```
-
-Open `http://127.0.0.1:18473/?mode=gesture`, allow camera access, and press Start. Left/right hands map to the up/down lanes by default. Switch modes from the top-right gear on the selection screen, or from Settings in the ESC pause menu; the selection-screen legend follows the active mode (F/J keys or hand gestures).
+Start the server with [Quick Start](#quick-start), then open <http://127.0.0.1:18473/?mode=gesture>, allow camera access, and press Start. Left/right hands map to the up/down lanes by default. Switch modes from the top-right gear on the selection screen, or from Settings in the ESC pause menu; the selection-screen legend follows the active mode (F/J keys or hand gestures).
 
 ### Controls
 
@@ -387,7 +408,7 @@ pip install torch torchvision pillow numpy tqdm ultralytics opencv-python
 - **Browser**: a modern browser with Canvas, Web Audio, ES modules, and WebSocket support.
 - **GPU (optional)**: PyTorch uses CUDA automatically when available; the game and tests run on CPU.
 - **ChartMaker**: only needs FastAPI and Uvicorn. Install with `pip install -r ChartMaker/requirements.txt`; it does not require PyTorch.
-- **No lockfile at the repo root**: the game has no `requirements.txt`, `pyproject.toml`, or lockfile. The install command above and `start.bat` are the source of truth. ChartMaker has its own small `ChartMaker/requirements.txt`.
+- **Root dependencies**: `requirements.txt` lists the game's Python packages. `start.py` is the source of truth for launch configuration and dependency checks; `start.bat` is only a Windows wrapper. ChartMaker has its own smaller `ChartMaker/requirements.txt`.
 
 Reference environment (not pinned):
 
@@ -401,17 +422,18 @@ numpy 2.3.4        tqdm 4.67.1
 
 Configuration is code/script based; there is no `.env` file.
 
-`start.bat`:
+`start.py` (top-of-file constants):
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `PYTHON` | `python` | Python interpreter; use a full path or conda environment as needed |
-| `HOST` | `127.0.0.1` | Bind host |
-| `PORT` | `18473` | Bind port |
-| `RELOAD` | `1` | Uvicorn auto-reload on code changes |
-| `OPEN_BROWSER` | `1` | Open the game URL after startup |
+| `GAME_HOST` | `127.0.0.1` | Bind host |
+| `GAME_PORT` | `18473` | Bind port |
+| `GAME_RELOAD` | `True` | Uvicorn auto-reload on code changes |
+| `GAME_OPEN_BROWSER` | `True` | Open the game URL after startup |
 
-Configuration lives in three small files: `app/config.py` holds shared paths, data roots, HTTP route constants, and the gesture detector overrides; `app/game/input/gesture/config.py` (retired) held the old placeholder settings; gameplay tuning lives in `app/game/domain/constants.py`.
+The interpreter is whichever Python runs `start.py`. Command-line flags `--host`, `--port`, `--reload` / `--no-reload`, and `--browser` / `--no-browser` override these defaults. ChartMaker uses matching `CHARTMAKER_*` constants.
+
+Beyond the launcher constants, runtime configuration lives in three small files: `app/config.py` holds shared paths, data roots, HTTP route constants, and the gesture detector overrides; `app/game/input/gesture/config.py` (retired) held the old placeholder settings; gameplay tuning lives in `app/game/domain/constants.py`.
 
 | Setting | Location | Default | Meaning |
 |---|---|---|---|
@@ -448,7 +470,11 @@ Per-chart configuration lives in each chart JSON (`timing.mode`, `bpm`, `beats_p
 
 ### Deployment
 
-The supported deployment is a **single local process** started by `start.bat`:
+The supported deployment is a **single local process** started by `start.py` (or the Windows `start.bat` wrapper):
+
+```bash
+python start.py
+```
 
 ```bat
 start.bat
@@ -464,21 +490,23 @@ Open <http://127.0.0.1:18473>. FastAPI serves the API under `/api`, the WebSocke
 
 Deployment notes:
 
-- `start.bat` validates Python and the core package imports before launching.
+- `start.py` validates the interpreter and core package imports before launching; `start.bat` forwards to it and repeats the dependency hint on failure.
 - For LAN access, set `HOST=0.0.0.0` and open the port in the firewall. Do not expose the development server directly to the public internet.
 - Disable `--reload` outside development.
 - Each WebSocket owns its `GamePresenter` / `GameModel` in memory; there is no shared database or external session store.
 - The app currently ships no Dockerfile, CI workflow, or production process manager.
-- ChartMaker is an optional second process: `ChartMaker\start.bat` on `127.0.0.1:8001`. It shares `tracks/` and `app/static/audio/` with the game but does not require the game process to be running.
+- ChartMaker is an optional second process: `python start.py chartmaker` (or `ChartMaker\start.bat`) on `127.0.0.1:8001`. It shares `tracks/` and `app/static/audio/` with the game but does not require the game process to be running.
 - The future camera direction requires a secure context (`https://` or `localhost`) for `getUserMedia`.
 
 ### ChartMaker (standalone app)
 
 ChartMaker is an **optional separate application** in `ChartMaker/`, with its own FastAPI backend and its own port. The game server does not host it.
 
-```bat
-ChartMaker\start.bat
+```bash
+python start.py chartmaker
 ```
+
+On Windows, `ChartMaker\start.bat` forwards to the same command.
 
 Manual equivalent:
 
@@ -634,6 +662,10 @@ http://127.0.0.1:18473/?chart=charts/updraft.json
 ### Project Layout
 
 ```text
+start.py                     cross-platform launcher (source of truth)
+start.bat                    Windows wrapper for start.py
+requirements.txt             root Python dependencies
+
 app/
   main.py                    FastAPI composition root
   config.py                  shared paths + HTTP route constants
@@ -691,7 +723,7 @@ tests/
 ChartMaker/
   server.py                  standalone FastAPI backend
   requirements.txt           ChartMaker-only dependencies
-  start.bat                  launch on 127.0.0.1:8001
+  start.bat                  Windows wrapper for `python start.py chartmaker`
   static/
     index.html               chart editor UI
     style.css

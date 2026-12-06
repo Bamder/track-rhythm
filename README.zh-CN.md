@@ -25,6 +25,42 @@ TrackRhythm 是一款类似 Muse Dash 的双轨道节奏游戏，围绕同一个
 
 制谱功能位于独立的 **ChartMaker** 应用中，拥有自己的后端和端口。详见 [ChartMaker（独立应用）](#chartmaker独立应用)。
 
+## 快速开始
+
+环境要求：Python 3.10+ 和现代浏览器。手势模式还需要摄像头，并且页面必须处于安全上下文（`localhost` 视为安全）。
+
+```bash
+python -m pip install -r requirements.txt
+python start.py
+```
+
+`start.py` 是推荐的跨平台入口；它会检查依赖，缺失时打印完整的 `pip install` 命令。Windows 上也可以直接双击 `start.bat`，它会转发到 `start.py`，启动失败时也会提示安装依赖。如需指定 Python 环境，直接用该解释器运行，例如 `C:\path\to\python.exe start.py`。
+
+打开任一模式：
+
+| 模式 | 地址 |
+|---|---|
+| 键盘模式 | <http://127.0.0.1:18473/?mode=keyboard> |
+| 手势感应模式 | <http://127.0.0.1:18473/?mode=gesture> |
+
+选择界面可以切换模式和谱面。手势模式需要允许摄像头权限并点击 Start；右下角会显示跟踪到的手部画面。
+
+常用启动参数：
+
+```bash
+python start.py --port 9000        # 修改端口
+python start.py --no-reload        # 关闭自动重载
+python start.py --no-browser       # 不自动打开浏览器
+```
+
+ChartMaker 是可选的独立进程：
+
+```bash
+python start.py chartmaker
+```
+
+打开 <http://127.0.0.1:8001>。Windows 上 `ChartMaker\start.bat` 是等价的快捷方式。制谱细节见 [ChartMaker（独立应用）](#chartmaker独立应用)，局域网访问见 [部署方式](#部署方式)。
+
 ## 模型流水线
 
 模型包保留仓库原有的四段结构，只把内容从数字分类同构替换成手部检测：
@@ -135,19 +171,9 @@ GamePresenter
 
 已实现（M0）。使用 `F` / `J` 即可游玩。该方向是共享核心的参考实现，也是手势方向需要对齐的模板。
 
-### 快速开始
+### 启动
 
-```bash
-pip install fastapi uvicorn websockets
-# 可选：手部中心检测训练/推理（dl_model）
-pip install torch torchvision pillow numpy tqdm ultralytics opencv-python
-```
-
-```bat
-start.bat
-```
-
-打开 <http://127.0.0.1:18473>。服务端和谱面加载器必须可用；`start.bat` 会报告缺失的核心依赖。
+按[快速开始](#快速开始)安装并启动一次服务端，然后打开 <http://127.0.0.1:18473/?mode=keyboard>。
 
 ### 操作
 
@@ -293,14 +319,9 @@ IoU 0.5：51/54
 
 浏览器以最高约 60 fps 上传 640 px **二进制 JPEG 帧**（用 `requestVideoFrameCallback` 跟随摄像头实际帧节奏）；参考 RTX 4060 Ti 上 YOLOv8n 推理约 12 ms。检测器默认在 CUDA 上使用 640 px、在 CPU 上使用 448 px 输入。
 
-### 快速开始
+### 启动
 
-```powershell
-python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --reload
-```
-
-打开 `http://127.0.0.1:18473/?mode=gesture`，允许摄像头，点击 Start。默认左手映射 `up`，右手映射 `down`。可在选择界面右上角齿轮，或 ESC 暂停菜单的 Settings 中切换模式；选择界面左上角的示意会跟随当前模式（F/J 按键或手势）。
+按[快速开始](#快速开始)启动服务端，然后打开 <http://127.0.0.1:18473/?mode=gesture>，允许摄像头，点击 Start。默认左手映射 `up`，右手映射 `down`。可在选择界面右上角齿轮，或 ESC 暂停菜单的 Settings 中切换模式；选择界面左上角的示意会跟随当前模式（F/J 按键或手势）。
 
 ### 操作
 
@@ -391,7 +412,7 @@ pip install torch torchvision pillow numpy tqdm ultralytics opencv-python
 - **浏览器**：支持 Canvas、Web Audio、ES Modules 和 WebSocket 的现代浏览器。
 - **GPU（可选）**：PyTorch 会在可用时自动使用 CUDA；游戏和测试都可以在 CPU 上运行。
 - **ChartMaker**：只需要 FastAPI 和 Uvicorn。使用 `pip install -r ChartMaker/requirements.txt` 安装，不需要 PyTorch。
-- **仓库根目录没有锁文件**：游戏没有 `requirements.txt`、`pyproject.toml` 或 lockfile，以上安装命令和 `start.bat` 是依赖信息的来源。ChartMaker 有自己的小型 `ChartMaker/requirements.txt`。
+- **根目录依赖**：`requirements.txt` 列出了游戏的 Python 包。`start.py` 是启动配置和依赖检查的唯一来源；`start.bat` 只是 Windows 包装脚本。ChartMaker 使用更小的 `ChartMaker/requirements.txt`。
 
 参考环境（未固定版本）：
 
@@ -405,17 +426,18 @@ numpy 2.3.4        tqdm 4.67.1
 
 配置全部位于代码或脚本中，没有 `.env` 文件。
 
-`start.bat`：
+`start.py`（文件顶部的常量）：
 
 | 变量 | 默认值 | 含义 |
 |---|---|---|
-| `PYTHON` | `python` | Python 解释器；可改为完整路径或 conda 环境 |
-| `HOST` | `127.0.0.1` | 监听地址 |
-| `PORT` | `18473` | 监听端口 |
-| `RELOAD` | `1` | 代码变更时自动重载 |
-| `OPEN_BROWSER` | `1` | 启动后自动打开游戏页面 |
+| `GAME_HOST` | `127.0.0.1` | 监听地址 |
+| `GAME_PORT` | `18473` | 监听端口 |
+| `GAME_RELOAD` | `True` | 代码变更时自动重载 |
+| `GAME_OPEN_BROWSER` | `True` | 启动后自动打开游戏页面 |
 
-配置集中在三个小文件里：`app/config.py` 放全局路径、数据根目录、HTTP 路由常量以及手势检测器的环境变量覆盖；`app/game/input/gesture/config.py`（已退役）曾放旧占位参数；游戏判定参数在 `app/game/domain/constants.py`。
+解释器就是运行 `start.py` 的那个 Python。命令行参数 `--host`、`--port`、`--reload` / `--no-reload`、`--browser` / `--no-browser` 会覆盖这些默认值。ChartMaker 使用对应的 `CHARTMAKER_*` 常量。
+
+除 `start.py` 的启动常量外，运行时配置集中在三个小文件里：`app/config.py` 放全局路径、数据根目录、HTTP 路由常量以及手势检测器的环境变量覆盖；`app/game/input/gesture/config.py`（已退役）曾放旧占位参数；游戏判定参数在 `app/game/domain/constants.py`。
 
 | 配置项 | 位置 | 默认值 | 含义 |
 |---|---|---|---|
@@ -452,7 +474,11 @@ numpy 2.3.4        tqdm 4.67.1
 
 ### 部署方式
 
-目前支持的部署方式是使用 `start.bat` 启动的**本地单进程**：
+目前支持的部署方式是使用 `start.py`（或 Windows 的 `start.bat` 包装脚本）启动的**本地单进程**：
+
+```bash
+python start.py
+```
 
 ```bat
 start.bat
@@ -468,21 +494,23 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 18473 --reload
 
 部署说明：
 
-- `start.bat` 会在启动前检查 Python 和核心依赖导入。
+- `start.py` 会在启动前检查解释器和核心依赖导入；`start.bat` 只负责转发，并在失败时再次提示依赖安装命令。
 - 如需局域网访问，可将 `HOST` 设为 `0.0.0.0`，并在防火墙中放行端口。不要将开发服务器直接暴露到公网。
 - 非开发环境应关闭 `--reload`。
 - 每个 WebSocket 在内存中拥有自己的 `GamePresenter` / `GameModel`，没有共享数据库或外部会话存储。
 - 项目当前不包含 Dockerfile、CI 工作流或生产进程管理器。
-- ChartMaker 是可选的第二个进程：`ChartMaker\start.bat`，默认运行在 `127.0.0.1:8001`。它与游戏共享 `tracks/` 和 `app/static/audio/`，但不要求游戏进程正在运行。
+- ChartMaker 是可选的第二个进程：`python start.py chartmaker`（或 `ChartMaker\start.bat`），默认运行在 `127.0.0.1:8001`。它与游戏共享 `tracks/` 和 `app/static/audio/`，但不要求游戏进程正在运行。
 - 未来的摄像头方向需要安全上下文（`https://` 或 `localhost`）才能使用 `getUserMedia`。
 
 ### ChartMaker（独立应用）
 
 ChartMaker 是 `ChartMaker/` 下的**可选独立应用**，拥有自己的 FastAPI 后端和独立端口。游戏服务不托管它。
 
-```bat
-ChartMaker\start.bat
+```bash
+python start.py chartmaker
 ```
+
+Windows 上，`ChartMaker\start.bat` 会转发到同一条命令。
 
 等价的手动命令：
 
@@ -638,6 +666,10 @@ http://127.0.0.1:18473/?chart=charts/updraft.json
 ### 项目结构
 
 ```text
+start.py                     跨平台启动器（配置的唯一来源）
+start.bat                    start.py 的 Windows 包装脚本
+requirements.txt             根目录 Python 依赖
+
 app/
   main.py                    FastAPI 组合根
   config.py                  全局路径 + HTTP 路由常量
@@ -695,7 +727,7 @@ tests/
 ChartMaker/
   server.py                  独立 FastAPI 后端
   requirements.txt           ChartMaker 专用依赖
-  start.bat                  在 127.0.0.1:8001 启动
+  start.bat                  `python start.py chartmaker` 的 Windows 包装脚本
   static/
     index.html               谱面编辑器界面
     style.css

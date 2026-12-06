@@ -1,0 +1,3 @@
+# Windows launchers keep CRLF; POSIX shell scripts keep LF.
+*.bat text eol=crlf
+*.sh  text eol=lf
