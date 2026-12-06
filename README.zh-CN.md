@@ -54,6 +54,15 @@ python -m dl_model.model.scripts.train --mode testonly                      # �
 
 两个方向遵循同一条原则：**浏览器是瘦客户端，Python 是权威方**。谱面时钟、判定、Hold 状态、计分和快照全部由 Python 负责；浏览器只负责播放音频、采集原始输入、发送时间戳，并绘制最新快照。
 
+这是一种 MVP 变体（Model - Presenter - SerializationView - RenderingView）。它保留 MVP 的核心结构与优势——权威 Model、负责编排输入和状态更新的 Presenter、被动 View——同时把 View 移到浏览器，并通过显式 JSON 消息契约与后端连接。这更符合现代前后端分离和 API-first 开发实践，并使前后端松耦合、可独立替换。
+
+对应到代码：
+
+- **Model** —— `app/game/model.py` 与 `app/game/domain/`：权威的谱面时钟、判定、计分和 Hold 状态。
+- **Presenter** —— `app/game/presenter.py`：把 `InputSource` 事件应用到 Model，并向序列化层请求下一份 payload。
+- **SerializationView** —— `app/game/view.py`（`GameView`）：把 Model 状态转换成显式的 `init` / `snapshot` / `vision` JSON 契约。
+- **RenderingView** —— `app/static/js/view/` 以及 `app/static/js/client/session.js` 中的浏览器渲染循环：只负责音频播放、原始输入采集和 Canvas/DOM 绘制。
+
 ```text
 浏览器（瘦客户端）
   AudioContext 时钟       ──────► audioMs（附加在输入 / sync 上）
@@ -732,3 +741,15 @@ Keyboard Game 是参考实现。Gesture Sensing Game 共享同一个核心：
 4. 前端渲染跟踪后的手框和轨迹。**已完成。**
 5. 向下运动 → tap / hold；`GameModel` 和 `GameView` 不变。**已完成。**
 6. 剩余：按用户校准、延迟偏移、更多姿态鲁棒性。
+
+## 生成式 AI 使用声明（Acknowledgement of AI Usage）
+
+本项目在 DeepSeek-V4.1-Flash-1017（LLM）与 Opencode（agent）的辅助下完成，并基于我另一个公开仓库（Bamder/pytorch-inference-example）构建。
+
+Model - Presenter - SerializationView - RenderingView 架构由我本人设计。
+
+为更明确地区分，AI 仅作为实现与文档辅助工具，而不是架构作者。游戏规则、输入抽象、计分/Hold 模型和最终集成等核心设计决策由我本人完成。
+
+模型训练、数据集查找与格式适配使用了 AI 工具辅助；模型训练的主要框架基于我手写的 example 仓库（`Bamder/pytorch-inference-example`）。
+
+本 README 由 AI 起草，并在我指导下修改完成。

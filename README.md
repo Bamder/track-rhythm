@@ -50,6 +50,15 @@ python -m dl_model.model.scripts.train --mode testonly                      # va
 
 Both directions are built on the same rule: **the browser is a thin client, and Python is authoritative**. Python owns the chart clock, judgment, Hold state, scoring, and snapshots. The browser only plays audio, captures raw input, sends timestamps, and draws the latest snapshot.
 
+This is an MVP variant (Model - Presenter - SerializationView - RenderingView). It keeps the core structure and advantages of MVP — an authoritative Model, a Presenter that orchestrates input and state updates, and a passive View — while moving the View to the browser and connecting it to the backend through an explicit JSON message contract. This makes it more aligned with modern frontend–backend separation and API-first development practice, and makes the frontend and backend loosely coupled and independently replaceable.
+
+In code, that maps to:
+
+- **Model** — `app/game/model.py` plus `app/game/domain/`: authoritative chart clock, judgment, scoring and Hold state.
+- **Presenter** — `app/game/presenter.py`: applies `InputSource` events to the model and asks the serialization layer for the next payload.
+- **SerializationView** — `app/game/view.py` (`GameView`): turns model state into the explicit `init` / `snapshot` / `vision` JSON contract.
+- **RenderingView** — `app/static/js/view/` and the browser render loop in `app/static/js/client/session.js`: audio playback, raw input capture, and Canvas/DOM drawing only.
+
 ```text
 Browser (thin client)
   AudioContext clock      ──────► audioMs (stamped on every input / sync)
@@ -728,3 +737,15 @@ Keyboard Game is the reference implementation. The Gesture Sensing Game directio
 4. Tracked boxes and trails rendered in the front-end. **Done.**
 5. Downward motion → tap / hold; `GameModel` and `GameView` unchanged. **Done.**
 6. Remaining: per-user calibration, latency offset, and broader pose robustness.
+
+## Acknowledgement of AI Usage
+
+With DeepSeek-V4.1-Flash-1017 (LLM) working in Opencode (agent), this project is built, based on another of my public repository (Bamder/pytorch-inference-example).
+
+The architecture Model - Presenter - SerializationView - RenderingView was personally designed by me.
+
+To be more distinct, AI was used as an implementation and documentation assistant, not as the author of the architecture. And I made the core design decisions for the game rules, input abstraction, scoring/Hold model, and final integration.
+
+Model training, dataset search, and format adaptation were assisted by AI tools; the main model-training framework is based on my hand-written example repository (`Bamder/pytorch-inference-example`).
+
+This README was drafted by AI and revised under my guidance.
