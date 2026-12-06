@@ -9,15 +9,15 @@ TrackRhythm is a Muse Dash–like two-lane rhythm game built around one **server
 
 The two directions are peers, not a main mode and a sub-mode. They share the same chart, judge, scoring, Hold logic, snapshots, and rendering. They differ only in the `InputSource` adapter that turns raw input into `tap` / `hold` events.
 
-| | Keyboard Game | Gesture Sensing Game |
-|---|---|---|
-| Status | Implemented (M0) | Implemented (camera) |
-| Entry point | `?mode=keyboard` | `?mode=gesture` |
-| Server adapter | `KeyboardSource` | `GestureSource` |
-| Browser capture | `keydown` / `keyup` | `getUserMedia` JPEG frames |
-| Transport message | `key` | `frame` |
-| Needs a camera | No | Yes |
-| Game core | Shared | Shared |
+|                   | Keyboard Game           | Gesture Sensing Game         |
+| ----------------- | ----------------------- | ---------------------------- |
+| Status            | Implemented (M0)        | Implemented (camera)         |
+| Entry point       | `?mode=keyboard`      | `?mode=gesture`            |
+| Server adapter    | `KeyboardSource`      | `GestureSource`            |
+| Browser capture   | `keydown` / `keyup` | `getUserMedia` JPEG frames |
+| Transport message | `key`                 | `frame`                    |
+| Needs a camera    | No                      | Yes                          |
+| Game core         | Shared                  | Shared                       |
 
 Today both directions are playable. `?mode=gesture` captures camera frames, renders the bottom-right camera feed with hand boxes and trails, and turns downward hand motion into `tap` / `hold` events.
 
@@ -34,14 +34,20 @@ python start.py
 
 `start.py` is the recommended cross-platform launcher; it checks dependencies and prints the exact `pip install` command if any are missing. On Windows you can also double-click `start.bat`, which forwards to `start.py` and shows the same dependency hint on failure. To use a specific Python environment, run that interpreter directly (for example `C:\path\to\python.exe start.py`).
 
-Open either direction:
+Open the game:
 
-| Direction | URL |
-|---|---|
-| Keyboard Game | <http://127.0.0.1:18473/?mode=keyboard> |
-| Gesture Sensing Game | <http://127.0.0.1:18473/?mode=gesture> |
+[http://127.0.0.1:18473/](http://127.0.0.1:18473/)
 
-The selection screen lets you switch modes and charts. For gesture play, allow camera access and press Start; the bottom-right card shows the tracked hands.
+You do **not** need to choose an input mode before starting. The selection screen and the in-game Settings (Esc pause menu) can switch between keyboard and gesture, and switching in-game is the recommended way.
+
+The `?mode=` URLs are only shortcuts for opening a specific mode directly:
+
+| Direction            | Shortcut URL                                                                  |
+| -------------------- | ----------------------------------------------------------------------------- |
+| Keyboard Game        | [http://127.0.0.1:18473/?mode=keyboard](http://127.0.0.1:18473/?mode=keyboard) |
+| Gesture Sensing Game | [http://127.0.0.1:18473/?mode=gesture](http://127.0.0.1:18473/?mode=gesture)   |
+
+For gesture play, allow camera access and press Start; the bottom-right card shows the tracked hands.
 
 Common launcher options:
 
@@ -57,18 +63,18 @@ ChartMaker is optional and runs as a separate process:
 python start.py chartmaker
 ```
 
-Open <http://127.0.0.1:8001>. On Windows, `ChartMaker\start.bat` is the equivalent shortcut. See [ChartMaker](#chartmaker-standalone-app) for authoring details and [Deployment](#deployment) for LAN access.
+Open [http://127.0.0.1:18474](http://127.0.0.1:18474). On Windows, `ChartMaker\start.bat` is the equivalent shortcut. See [ChartMaker](#chartmaker-standalone-app) for authoring details and [Deployment](#deployment) for LAN access.
 
 ## Model Pipeline
 
 The model package keeps the repository's original four-stage layout, with the body swapped from digit classification to hand detection:
 
-| Stage | File | Role |
-|---|---|---|
-| data | `dl_model/datasets/online_datasets.py` | download / prepare / build / preview the dataset |
-| loading | `dl_model/model/scripts/data_loader.py` | parse `data.yaml`, pair images with labels, batch |
-| model | `dl_model/model/structure/hand_detector.py` | YOLOv8n detector → `RawHand` |
-| train / eval | `dl_model/model/scripts/train.py`, `DevTools/evaluate_yolo.py` (local-only) | train + val; IoU metrics |
+| Stage        | File                                                                            | Role                                                |
+| ------------ | ------------------------------------------------------------------------------- | --------------------------------------------------- |
+| data         | `dl_model/datasets/online_datasets.py`                                        | download / prepare / build / preview the dataset    |
+| loading      | `dl_model/model/scripts/data_loader.py`                                       | parse `data.yaml`, pair images with labels, batch |
+| model        | `dl_model/model/structure/hand_detector.py`                                   | YOLOv8n detector → `RawHand`                     |
+| train / eval | `dl_model/model/scripts/train.py`, `DevTools/evaluate_yolo.py` (local-only) | train + val; IoU metrics                            |
 
 `Trainer` keeps the original verbs (`train` / `test` / `save` / `load_checkpoint`); `data_loader` keeps `BatchGenerator`. `HandDetector` is an `nn.Module`, so it is called the same way as the original model: `detector(image)` returns the hand boxes.
 
@@ -169,19 +175,19 @@ Implemented (M0). Playable with `F` / `J`. This is the reference implementation 
 
 ### Launch
 
-Install and start the server once with [Quick Start](#quick-start), then open <http://127.0.0.1:18473/?mode=keyboard>.
+Install and start the server once with [Quick Start](#quick-start), then open [http://127.0.0.1:18473/?mode=keyboard](http://127.0.0.1:18473/?mode=keyboard).
 
 ### Controls
 
-| Action | Control |
-|---|---|
-| Upper lane (blue) | `F` |
-| Lower lane (red) | `J` |
-| Pause / resume | `Esc` or `P` |
-| Debug panel | `D` |
-| Rotate covers | Bottom buttons, mouse wheel, `←` / `→` |
-| Start game | Center play button, or click the active cover |
-| Restart / quit | Pause or Results screen |
+| Action            | Control                                       |
+| ----------------- | --------------------------------------------- |
+| Upper lane (blue) | `F`                                         |
+| Lower lane (red)  | `J`                                         |
+| Pause / resume    | `Esc` or `P`                              |
+| Debug panel       | `D`                                         |
+| Rotate covers     | Bottom buttons, mouse wheel, `←` / `→`  |
+| Start game        | Center play button, or click the active cover |
+| Restart / quit    | Pause or Results screen                       |
 
 Hold `F` / `J` to complete Hold notes. If a lane is already held when a Hold starts, the Hold starts automatically, so a Hold can follow a rapid tap run without a re-press. Two Holds may overlap on different lanes; while a Hold is active, the other lane can still be tapped, but the held lane cannot be tapped.
 
@@ -317,7 +323,7 @@ The browser uploads 640 px **binary JPEG frames** at up to 60 fps (frame-paced w
 
 ### Launch
 
-Start the server with [Quick Start](#quick-start), then open <http://127.0.0.1:18473/?mode=gesture>, allow camera access, and press Start. Left/right hands map to the up/down lanes by default. Switch modes from the top-right gear on the selection screen, or from Settings in the ESC pause menu; the selection-screen legend follows the active mode (F/J keys or hand gestures).
+Start the server with [Quick Start](#quick-start), then open [http://127.0.0.1:18473/?mode=gesture](http://127.0.0.1:18473/?mode=gesture), allow camera access, and press Start. Left/right hands map to the up/down lanes by default. Switch modes from the top-right gear on the selection screen, or from Settings in the ESC pause menu; the selection-screen legend follows the active mode (F/J keys or hand gestures).
 
 ### Controls
 
@@ -378,18 +384,18 @@ These parts are common to both directions.
 
 ### Tech Stack
 
-| Layer | Technology | Role |
-|---|---|---|
-| Language | Python 3.10+ | server-authoritative game core, API, tooling |
-| Web framework | FastAPI 0.115 / Uvicorn 0.32 | HTTP routes, static hosting, WebSocket endpoint |
-| Realtime | WebSocket (`websockets` 16) | `/ws/game`: input messages in, snapshots out |
-| ML runtime | PyTorch 2.11 + TorchVision, Pillow, NumPy, Ultralytics | YOLOv8n hand detector + tracker (query localizer fallback) |
-| Frontend | Vanilla JavaScript ES modules | no framework, no bundler, no build step |
-| ChartMaker | Separate FastAPI/Uvicorn app + vanilla JS | optional standalone chart editor on port 8001 |
-| Rendering | HTML5 Canvas 2D | lanes, notes, Holds, effects |
-| Audio | Web Audio API | audio master clock, synthesized tracks, playback |
-| Data | JSON charts and scores, PyTorch `.pt` checkpoint | chart timing/notes, music score, model weights |
-| Tests | Python `unittest` | judgment, charts, scoring, input flow |
+| Layer         | Technology                                             | Role                                                       |
+| ------------- | ------------------------------------------------------ | ---------------------------------------------------------- |
+| Language      | Python 3.10+                                           | server-authoritative game core, API, tooling               |
+| Web framework | FastAPI 0.115 / Uvicorn 0.32                           | HTTP routes, static hosting, WebSocket endpoint            |
+| Realtime      | WebSocket (`websockets` 16)                          | `/ws/game`: input messages in, snapshots out             |
+| ML runtime    | PyTorch 2.11 + TorchVision, Pillow, NumPy, Ultralytics | YOLOv8n hand detector + tracker (query localizer fallback) |
+| Frontend      | Vanilla JavaScript ES modules                          | no framework, no bundler, no build step                    |
+| ChartMaker    | Separate FastAPI/Uvicorn app + vanilla JS              | optional standalone chart editor on port 18474              |
+| Rendering     | HTML5 Canvas 2D                                        | lanes, notes, Holds, effects                               |
+| Audio         | Web Audio API                                          | audio master clock, synthesized tracks, playback           |
+| Data          | JSON charts and scores, PyTorch `.pt` checkpoint     | chart timing/notes, music score, model weights             |
+| Tests         | Python `unittest`                                    | judgment, charts, scoring, input flow                      |
 
 There is no database, no Node.js/npm dependency, and no bundler. The browser loads `app/static` directly through FastAPI.
 
@@ -424,47 +430,47 @@ Configuration is code/script based; there is no `.env` file.
 
 `start.py` (top-of-file constants):
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `GAME_HOST` | `127.0.0.1` | Bind host |
-| `GAME_PORT` | `18473` | Bind port |
-| `GAME_RELOAD` | `True` | Uvicorn auto-reload on code changes |
-| `GAME_OPEN_BROWSER` | `True` | Open the game URL after startup |
+| Variable              | Default       | Meaning                             |
+| --------------------- | ------------- | ----------------------------------- |
+| `GAME_HOST`         | `127.0.0.1` | Bind host                           |
+| `GAME_PORT`         | `18473`     | Bind port                           |
+| `GAME_RELOAD`       | `True`      | Uvicorn auto-reload on code changes |
+| `GAME_OPEN_BROWSER` | `True`      | Open the game URL after startup     |
 
 The interpreter is whichever Python runs `start.py`. Command-line flags `--host`, `--port`, `--reload` / `--no-reload`, and `--browser` / `--no-browser` override these defaults. ChartMaker uses matching `CHARTMAKER_*` constants.
 
 Beyond the launcher constants, runtime configuration lives in three small files: `app/config.py` holds shared paths, data roots, HTTP route constants, and the gesture detector overrides; `app/game/input/gesture/config.py` (retired) held the old placeholder settings; gameplay tuning lives in `app/game/domain/constants.py`.
 
-| Setting | Location | Default | Meaning |
-|---|---|---|---|
-| `API_PREFIX` | `app/config.py` | `/api` | HTTP API prefix |
-| `STATIC_DIR` | `app/config.py` | `app/static` | Browser client root |
-| `STATIC_MOUNT_NAME` | `app/config.py` | `static` | Static mount name |
-| `ROOT` | `app/config.py` | repository root | Base path for data lookups |
-| `ROUTE_HEALTH` | `app/config.py` | `/health` | Health check route |
-| `TRACKS_DIR` | `app/config.py` | `tracks/` | Server-side chart and music root |
-| `CHART_DIR` | `app/config.py` | `tracks/charts` | Playable chart directory |
-| `GESTURE_IMGSZ` | `app/config.py` / env | `0` (auto) | Detector input size; auto is 640 on CUDA, 448 on CPU |
-| `GESTURE_CONFIDENCE` | `app/config.py` / env | `0.05` | Detector confidence threshold |
-| `GESTURE_DOWN_ENTER` | `app/config.py` / env | `0.30` | Downward velocity that starts a gesture |
-| `GESTURE_RELEASE_TRAVEL` | `app/config.py` / env | `0.02` | Return distance toward the start height that releases a hold |
-| `GESTURE_UP_RELEASE` | `app/config.py` / env | `0.30` | Upward velocity that releases a hold even below the start height |
-| `GESTURE_TAP_REFRACTORY_MS` | `app/config.py` / env | `200` | Minimum time between gesture starts |
+| Setting                       | Location                | Default           | Meaning                                                          |
+| ----------------------------- | ----------------------- | ----------------- | ---------------------------------------------------------------- |
+| `API_PREFIX`                | `app/config.py`       | `/api`          | HTTP API prefix                                                  |
+| `STATIC_DIR`                | `app/config.py`       | `app/static`    | Browser client root                                              |
+| `STATIC_MOUNT_NAME`         | `app/config.py`       | `static`        | Static mount name                                                |
+| `ROOT`                      | `app/config.py`       | repository root   | Base path for data lookups                                       |
+| `ROUTE_HEALTH`              | `app/config.py`       | `/health`       | Health check route                                               |
+| `TRACKS_DIR`                | `app/config.py`       | `tracks/`       | Server-side chart and music root                                 |
+| `CHART_DIR`                 | `app/config.py`       | `tracks/charts` | Playable chart directory                                         |
+| `GESTURE_IMGSZ`             | `app/config.py` / env | `0` (auto)      | Detector input size; auto is 640 on CUDA, 448 on CPU             |
+| `GESTURE_CONFIDENCE`        | `app/config.py` / env | `0.05`          | Detector confidence threshold                                    |
+| `GESTURE_DOWN_ENTER`        | `app/config.py` / env | `0.30`          | Downward velocity that starts a gesture                          |
+| `GESTURE_RELEASE_TRAVEL`    | `app/config.py` / env | `0.02`          | Return distance toward the start height that releases a hold     |
+| `GESTURE_UP_RELEASE`        | `app/config.py` / env | `0.30`          | Upward velocity that releases a hold even below the start height |
+| `GESTURE_TAP_REFRACTORY_MS` | `app/config.py` / env | `200`           | Minimum time between gesture starts                              |
 
 `GESTURE_IMGSZ`, `GESTURE_CONFIDENCE`, and the motion thresholds can be overridden through environment variables, for example `GESTURE_IMGSZ=416` forces a faster, lower-resolution detector input, `GESTURE_DOWN_ENTER=0.22` makes taps easier to trigger, and `GESTURE_UP_RELEASE=0.20` makes the upward rebound release a hold more aggressively.
 
 `app/game/domain/constants.py`:
 
-| Setting | Default | Meaning |
-|---|---|---|
-| `TICK_HZ` | `20` | Judgment tick rate |
-| `EP_TICKS` | `0` | Extremely Perfect window |
-| `PERFECT_TICKS` | `1` | Perfect window |
-| `GREAT_TICKS` | `2` | Great window |
-| `FINALIZE_DELAY_TICKS` | `2` | Delay before an unmatched note becomes Miss |
-| `HOLD_GRACE_TICKS` | `2` | Hold release grace |
-| `MAX_CATCHUP_TICKS` | `10` | Maximum ticks advanced in one sync |
-| `MIN_NOTE_SPACING_TICKS` | `5` | Minimum spacing on one lane |
+| Setting                    | Default | Meaning                                     |
+| -------------------------- | ------- | ------------------------------------------- |
+| `TICK_HZ`                | `20`  | Judgment tick rate                          |
+| `EP_TICKS`               | `0`   | Extremely Perfect window                    |
+| `PERFECT_TICKS`          | `1`   | Perfect window                              |
+| `GREAT_TICKS`            | `2`   | Great window                                |
+| `FINALIZE_DELAY_TICKS`   | `2`   | Delay before an unmatched note becomes Miss |
+| `HOLD_GRACE_TICKS`       | `2`   | Hold release grace                          |
+| `MAX_CATCHUP_TICKS`      | `10`  | Maximum ticks advanced in one sync          |
+| `MIN_NOTE_SPACING_TICKS` | `5`   | Minimum spacing on one lane                 |
 
 Per-chart configuration lives in each chart JSON (`timing.mode`, `bpm`, `beats_per_bar`, `tick_hz`, `intro_ms` / `anchors`). Browser URL parameters: `mode` (`keyboard` or `gesture`), `chart` (`charts/...`), and `fps` (camera capture target, default `60`).
 
@@ -486,7 +492,7 @@ Manual equivalent:
 python -m uvicorn app.main:app --host 127.0.0.1 --port 18473 --reload
 ```
 
-Open <http://127.0.0.1:18473>. FastAPI serves the API under `/api`, the WebSocket at `/ws/game`, and the browser client from `/` (`app/static`, HTML mode).
+Open [http://127.0.0.1:18473](http://127.0.0.1:18473). FastAPI serves the API under `/api`, the WebSocket at `/ws/game`, and the browser client from `/` (`app/static`, HTML mode).
 
 Deployment notes:
 
@@ -495,7 +501,7 @@ Deployment notes:
 - Disable `--reload` outside development.
 - Each WebSocket owns its `GamePresenter` / `GameModel` in memory; there is no shared database or external session store.
 - The app currently ships no Dockerfile, CI workflow, or production process manager.
-- ChartMaker is an optional second process: `python start.py chartmaker` (or `ChartMaker\start.bat`) on `127.0.0.1:8001`. It shares `tracks/` and `app/static/audio/` with the game but does not require the game process to be running.
+- ChartMaker is an optional second process: `python start.py chartmaker` (or `ChartMaker\start.bat`) on `127.0.0.1:18474`. It shares `tracks/` and `app/static/audio/` with the game but does not require the game process to be running.
 - The future camera direction requires a secure context (`https://` or `localhost`) for `getUserMedia`.
 
 ### ChartMaker (standalone app)
@@ -512,10 +518,10 @@ Manual equivalent:
 
 ```bash
 pip install -r ChartMaker/requirements.txt
-python -m uvicorn ChartMaker.server:app --host 127.0.0.1 --port 8001 --reload
+python -m uvicorn ChartMaker.server:app --host 127.0.0.1 --port 18474 --reload
 ```
 
-Open <http://127.0.0.1:8001>. Only `fastapi` and `uvicorn` are required; ChartMaker does not load PyTorch.
+Open [http://127.0.0.1:18474](http://127.0.0.1:18474). Only `fastapi` and `uvicorn` are required; ChartMaker does not load PyTorch.
 
 What it does:
 
@@ -594,7 +600,7 @@ Keep ChartMaker bound to `127.0.0.1`: its save and upload endpoints write files 
 }
 ```
 
-`bpm` is only the nominal grid for chart authoring; `anchors` describe each bar's real audio start. Generate or edit them with ChartMaker's anchored timing panel, or with the Anchor Tool at <http://127.0.0.1:18473/tools/anchors.html>.
+`bpm` is only the nominal grid for chart authoring; `anchors` describe each bar's real audio start. Generate or edit them with ChartMaker's anchored timing panel, or with the Anchor Tool at [http://127.0.0.1:18473/tools/anchors.html](http://127.0.0.1:18473/tools/anchors.html).
 
 #### Music score
 

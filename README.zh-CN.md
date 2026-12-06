@@ -11,15 +11,15 @@ TrackRhythm 是一款类似 Muse Dash 的双轨道节奏游戏，围绕同一个
 
 两个方向是平等的，不存在“主模式”和“附属模式”的关系。它们共享相同的谱面、判定、计分、Hold 逻辑、快照和渲染，区别只在于把原始输入转换成 `tap` / `hold` 事件的 `InputSource` 适配器。
 
-| | Keyboard Game | Gesture Sensing Game |
-|---|---|---|
-| 状态 | 已实现（M0） | 已实现（摄像头） |
-| 入口 | `?mode=keyboard` | `?mode=gesture` |
-| 服务端适配器 | `KeyboardSource` | `GestureSource` |
-| 浏览器采集 | `keydown` / `keyup` | `getUserMedia` JPEG 帧 |
-| 传输消息 | `key` | `frame` |
-| 是否需要摄像头 | 否 | 是 |
-| 游戏核心 | 共用 | 共用 |
+|                | Keyboard Game           | Gesture Sensing Game     |
+| -------------- | ----------------------- | ------------------------ |
+| 状态           | 已实现（M0）            | 已实现（摄像头）         |
+| 入口           | `?mode=keyboard`      | `?mode=gesture`        |
+| 服务端适配器   | `KeyboardSource`      | `GestureSource`        |
+| 浏览器采集     | `keydown` / `keyup` | `getUserMedia` JPEG 帧 |
+| 传输消息       | `key`                 | `frame`                |
+| 是否需要摄像头 | 否                      | 是                       |
+| 游戏核心       | 共用                    | 共用                     |
 
 目前两个方向都可玩。`?mode=gesture` 会采集摄像头帧，在右下角显示摄像头画面、手框和轨迹，并把手的向下运动转换成 `tap` / `hold` 事件。
 
@@ -36,14 +36,20 @@ python start.py
 
 `start.py` 是推荐的跨平台入口；它会检查依赖，缺失时打印完整的 `pip install` 命令。Windows 上也可以直接双击 `start.bat`，它会转发到 `start.py`，启动失败时也会提示安装依赖。如需指定 Python 环境，直接用该解释器运行，例如 `C:\path\to\python.exe start.py`。
 
-打开任一模式：
+打开游戏：
 
-| 模式 | 地址 |
-|---|---|
-| 键盘模式 | <http://127.0.0.1:18473/?mode=keyboard> |
-| 手势感应模式 | <http://127.0.0.1:18473/?mode=gesture> |
+[http://127.0.0.1:18473/](http://127.0.0.1:18473/)
 
-选择界面可以切换模式和谱面。手势模式需要允许摄像头权限并点击 Start；右下角会显示跟踪到的手部画面。
+**不需要**在启动前选择操作模式。选择界面和游戏内 Settings（Esc 暂停菜单）都可以在键盘模式与手势模式之间切换，而且更推荐直接在游戏内切换。
+
+携带参数 `?mode=` 的地址仅作为直接打开某个模式的快捷方式：
+
+| 模式         | 快捷地址                                                                      |
+| ------------ | ----------------------------------------------------------------------------- |
+| 键盘模式     | [http://127.0.0.1:18473/?mode=keyboard](http://127.0.0.1:18473/?mode=keyboard) |
+| 手势感应模式 | [http://127.0.0.1:18473/?mode=gesture](http://127.0.0.1:18473/?mode=gesture)   |
+
+手势模式需要允许摄像头权限并点击 Start；右下角会显示跟踪到的手部的摄像头画面。
 
 常用启动参数：
 
@@ -59,18 +65,18 @@ ChartMaker 是可选的独立进程：
 python start.py chartmaker
 ```
 
-打开 <http://127.0.0.1:8001>。Windows 上 `ChartMaker\start.bat` 是等价的快捷方式。制谱细节见 [ChartMaker（独立应用）](#chartmaker独立应用)，局域网访问见 [部署方式](#部署方式)。
+打开 [http://127.0.0.1:18474](http://127.0.0.1:18474)。Windows 上 `ChartMaker\start.bat` 是等价的快捷方式。制谱细节见 [ChartMaker（独立应用）](#chartmaker独立应用)，局域网访问见 [部署方式](#部署方式)。
 
 ## 模型流水线
 
 模型包保留仓库原有的四段结构，只把内容从数字分类同构替换成手部检测：
 
-| 阶段 | 文件 | 职责 |
-|---|---|---|
-| 数据 | `dl_model/datasets/online_datasets.py` | 下载 / 物化 / 构建 / 预览数据集 |
-| 加载 | `dl_model/model/scripts/data_loader.py` | 解析 `data.yaml`，图像与标签配对，分批 |
-| 模型 | `dl_model/model/structure/hand_detector.py` | YOLOv8n 检测器 → `RawHand` |
-| 训练 / 评估 | `dl_model/model/scripts/train.py`、`DevTools/evaluate_yolo.py`（本地工具，已忽略） | 训练 + 验证；IoU 指标 |
+| 阶段        | 文件                                                                                   | 职责                                     |
+| ----------- | -------------------------------------------------------------------------------------- | ---------------------------------------- |
+| 数据        | `dl_model/datasets/online_datasets.py`                                               | 下载 / 物化 / 构建 / 预览数据集          |
+| 加载        | `dl_model/model/scripts/data_loader.py`                                              | 解析 `data.yaml`，图像与标签配对，分批 |
+| 模型        | `dl_model/model/structure/hand_detector.py`                                          | YOLOv8n 检测器 → `RawHand`            |
+| 训练 / 评估 | `dl_model/model/scripts/train.py`、`DevTools/evaluate_yolo.py`（本地工具，已忽略） | 训练 + 验证；IoU 指标                    |
 
 `Trainer` 保留原来的 `train` / `test` / `save` / `load_checkpoint`，
 `data_loader` 保留 `BatchGenerator`。`HandDetector` 是 `nn.Module`，
@@ -124,7 +130,7 @@ Python（权威方）
          └─ GameView → snapshot / vision
 ```
 
-切换输入方向只是替换适配器，不需要重写游戏：
+切换输入源只需替换适配器，不需要重写游戏：
 
 ```python
 presenter = GamePresenter(chart, KeyboardSource(), chart_name)   # 键盘
@@ -173,19 +179,19 @@ GamePresenter
 
 ### 启动
 
-按[快速开始](#快速开始)安装并启动一次服务端，然后打开 <http://127.0.0.1:18473/?mode=keyboard>。
+按[快速开始](#快速开始)安装并启动一次服务端，然后打开 [http://127.0.0.1:18473/?mode=keyboard](http://127.0.0.1:18473/?mode=keyboard)。
 
 ### 操作
 
-| 操作 | 按键 |
-|---|---|
-| 上轨道（蓝色） | `F` |
-| 下轨道（红色） | `J` |
-| 暂停 / 继续 | `Esc` 或 `P` |
-| 调试面板 | `D` |
-| 旋转封面 | 底部按钮、鼠标滚轮、`←` / `→` |
-| 开始游戏 | 中央播放按钮，或点击当前封面 |
-| 重新开始 / 退出 | 暂停界面或结算界面 |
+| 操作            | 按键                                |
+| --------------- | ----------------------------------- |
+| 上轨道（蓝色）  | `F`                               |
+| 下轨道（红色）  | `J`                               |
+| 暂停 / 继续     | `Esc` 或 `P`                    |
+| 调试面板        | `D`                               |
+| 旋转封面        | 底部按钮、鼠标滚轮、`←` / `→` |
+| 开始游戏        | 中央播放按钮，或点击当前封面        |
+| 重新开始 / 退出 | 暂停界面或结算界面                  |
 
 长按 `F` / `J` 可以完成 Hold 音符。如果 Hold 开始时对应轨道已经处于按住状态，Hold 会自动开始，因此快速连点后接 Hold 时不需要重新按下。两个 Hold 可以分别位于不同轨道并重叠；Hold 激活期间，另一条轨道仍可点击，但正在 Hold 的轨道不能再次点击。
 
@@ -321,7 +327,7 @@ IoU 0.5：51/54
 
 ### 启动
 
-按[快速开始](#快速开始)启动服务端，然后打开 <http://127.0.0.1:18473/?mode=gesture>，允许摄像头，点击 Start。默认左手映射 `up`，右手映射 `down`。可在选择界面右上角齿轮，或 ESC 暂停菜单的 Settings 中切换模式；选择界面左上角的示意会跟随当前模式（F/J 按键或手势）。
+按[快速开始](#快速开始)启动服务端，然后打开 [http://127.0.0.1:18473/?mode=gesture](http://127.0.0.1:18473/?mode=gesture)，允许摄像头，点击 Start。默认左手映射 `up`，右手映射 `down`。可在选择界面右上角齿轮，或 ESC 暂停菜单的 Settings 中切换模式；选择界面左上角的示意会跟随当前模式（F/J 按键或手势）。
 
 ### 操作
 
@@ -382,18 +388,18 @@ tap/hold 事件使用 `audioMs` 判定；`timeMs` 只用于计算运动速度。
 
 ### 技术栈
 
-| 层次 | 技术 | 用途 |
-|---|---|---|
-| 语言 | Python 3.10+ | 服务端权威游戏核心、API、工具脚本 |
-| Web 框架 | FastAPI 0.115 / Uvicorn 0.32 | HTTP 路由、静态资源托管、WebSocket 端点 |
-| 实时通信 | WebSocket（`websockets` 16） | `/ws/game`：输入消息上行，快照下行 |
-| 机器学习 | PyTorch 2.11 + TorchVision、Pillow、NumPy、Ultralytics | YOLOv8n 手部检测 + 跟踪（query localizer 作为 fallback） |
-| 前端 | 原生 JavaScript ES Modules | 无框架、无打包器、无构建步骤 |
-| ChartMaker | 独立 FastAPI/Uvicorn 应用 + 原生 JS | 可选的、运行在 8001 端口的独立谱面编辑器 |
-| 渲染 | HTML5 Canvas 2D | 轨道、音符、Hold 和特效 |
-| 音频 | Web Audio API | 音频主时钟、合成音轨、播放 |
-| 数据 | JSON 谱面与音乐谱、PyTorch `.pt` 权重 | 谱面时间/音符、音乐谱、模型参数 |
-| 测试 | Python `unittest` | 判定、谱面、计分、输入流程 |
+| 层次       | 技术                                                   | 用途                                                     |
+| ---------- | ------------------------------------------------------ | -------------------------------------------------------- |
+| 语言       | Python 3.10+                                           | 服务端权威游戏核心、API、工具脚本                        |
+| Web 框架   | FastAPI 0.115 / Uvicorn 0.32                           | HTTP 路由、静态资源托管、WebSocket 端点                  |
+| 实时通信   | WebSocket（`websockets` 16）                         | `/ws/game`：输入消息上行，快照下行                     |
+| 机器学习   | PyTorch 2.11 + TorchVision、Pillow、NumPy、Ultralytics | YOLOv8n 手部检测 + 跟踪（query localizer 作为 fallback） |
+| 前端       | 原生 JavaScript ES Modules                             | 无框架、无打包器、无构建步骤                             |
+| ChartMaker | 独立 FastAPI/Uvicorn 应用 + 原生 JS                    | 可选的、运行在 18474 端口的独立谱面编辑器                |
+| 渲染       | HTML5 Canvas 2D                                        | 轨道、音符、Hold 和特效                                  |
+| 音频       | Web Audio API                                          | 音频主时钟、合成音轨、播放                               |
+| 数据       | JSON 谱面与音乐谱、PyTorch `.pt` 权重                | 谱面时间/音符、音乐谱、模型参数                          |
+| 测试       | Python `unittest`                                    | 判定、谱面、计分、输入流程                               |
 
 项目没有数据库，不依赖 Node.js / npm，也没有前端打包器。浏览器通过 FastAPI 直接加载 `app/static`。
 
@@ -428,47 +434,47 @@ numpy 2.3.4        tqdm 4.67.1
 
 `start.py`（文件顶部的常量）：
 
-| 变量 | 默认值 | 含义 |
-|---|---|---|
-| `GAME_HOST` | `127.0.0.1` | 监听地址 |
-| `GAME_PORT` | `18473` | 监听端口 |
-| `GAME_RELOAD` | `True` | 代码变更时自动重载 |
-| `GAME_OPEN_BROWSER` | `True` | 启动后自动打开游戏页面 |
+| 变量                  | 默认值        | 含义                   |
+| --------------------- | ------------- | ---------------------- |
+| `GAME_HOST`         | `127.0.0.1` | 监听地址               |
+| `GAME_PORT`         | `18473`     | 监听端口               |
+| `GAME_RELOAD`       | `True`      | 代码变更时自动重载     |
+| `GAME_OPEN_BROWSER` | `True`      | 启动后自动打开游戏页面 |
 
 解释器就是运行 `start.py` 的那个 Python。命令行参数 `--host`、`--port`、`--reload` / `--no-reload`、`--browser` / `--no-browser` 会覆盖这些默认值。ChartMaker 使用对应的 `CHARTMAKER_*` 常量。
 
 除 `start.py` 的启动常量外，运行时配置集中在三个小文件里：`app/config.py` 放全局路径、数据根目录、HTTP 路由常量以及手势检测器的环境变量覆盖；`app/game/input/gesture/config.py`（已退役）曾放旧占位参数；游戏判定参数在 `app/game/domain/constants.py`。
 
-| 配置项 | 位置 | 默认值 | 含义 |
-|---|---|---|---|
-| `API_PREFIX` | `app/config.py` | `/api` | HTTP API 前缀 |
-| `STATIC_DIR` | `app/config.py` | `app/static` | 浏览器客户端根目录 |
-| `STATIC_MOUNT_NAME` | `app/config.py` | `static` | 静态挂载名 |
-| `ROOT` | `app/config.py` | 仓库根目录 | 数据查找的基准路径 |
-| `ROUTE_HEALTH` | `app/config.py` | `/health` | 健康检查路由 |
-| `TRACKS_DIR` | `app/config.py` | `tracks/` | 服务端谱面和音乐谱根目录 |
-| `CHART_DIR` | `app/config.py` | `tracks/charts` | 可游玩谱面目录 |
-| `GESTURE_IMGSZ` | `app/config.py` / 环境变量 | `0`（自动） | 检测器输入尺寸；自动为 CUDA 640、CPU 448 |
-| `GESTURE_CONFIDENCE` | `app/config.py` / 环境变量 | `0.05` | 检测置信度阈值 |
-| `GESTURE_DOWN_ENTER` | `app/config.py` / 环境变量 | `0.30` | 触发手势的向下速度 |
-| `GESTURE_RELEASE_TRAVEL` | `app/config.py` / 环境变量 | `0.02` | 手抬回起始高度多近时释放 Hold |
-| `GESTURE_UP_RELEASE` | `app/config.py` / 环境变量 | `0.30` | 快速上抬释放 Hold 的速度（不需要回到起始高度） |
-| `GESTURE_TAP_REFRACTORY_MS` | `app/config.py` / 环境变量 | `200` | 同一只手两次手势起手的最小间隔 |
+| 配置项                        | 位置                         | 默认值            | 含义                                           |
+| ----------------------------- | ---------------------------- | ----------------- | ---------------------------------------------- |
+| `API_PREFIX`                | `app/config.py`            | `/api`          | HTTP API 前缀                                  |
+| `STATIC_DIR`                | `app/config.py`            | `app/static`    | 浏览器客户端根目录                             |
+| `STATIC_MOUNT_NAME`         | `app/config.py`            | `static`        | 静态挂载名                                     |
+| `ROOT`                      | `app/config.py`            | 仓库根目录        | 数据查找的基准路径                             |
+| `ROUTE_HEALTH`              | `app/config.py`            | `/health`       | 健康检查路由                                   |
+| `TRACKS_DIR`                | `app/config.py`            | `tracks/`       | 服务端谱面和音乐谱根目录                       |
+| `CHART_DIR`                 | `app/config.py`            | `tracks/charts` | 可游玩谱面目录                                 |
+| `GESTURE_IMGSZ`             | `app/config.py` / 环境变量 | `0`（自动）     | 检测器输入尺寸；自动为 CUDA 640、CPU 448       |
+| `GESTURE_CONFIDENCE`        | `app/config.py` / 环境变量 | `0.05`          | 检测置信度阈值                                 |
+| `GESTURE_DOWN_ENTER`        | `app/config.py` / 环境变量 | `0.30`          | 触发手势的向下速度                             |
+| `GESTURE_RELEASE_TRAVEL`    | `app/config.py` / 环境变量 | `0.02`          | 手抬回起始高度多近时释放 Hold                  |
+| `GESTURE_UP_RELEASE`        | `app/config.py` / 环境变量 | `0.30`          | 快速上抬释放 Hold 的速度（不需要回到起始高度） |
+| `GESTURE_TAP_REFRACTORY_MS` | `app/config.py` / 环境变量 | `200`           | 同一只手两次手势起手的最小间隔                 |
 
 `GESTURE_IMGSZ`、`GESTURE_CONFIDENCE` 和运动阈值可通过环境变量覆盖，例如 `GESTURE_IMGSZ=416` 会强制使用更快、更低分辨率的检测输入，`GESTURE_DOWN_ENTER=0.22` 会让 tap 更容易触发，`GESTURE_UP_RELEASE=0.20` 会让上抬更早释放 Hold。
 
 `app/game/domain/constants.py`：
 
-| 配置项 | 默认值 | 含义 |
-|---|---|---|
-| `TICK_HZ` | `20` | 判定 tick 频率 |
-| `EP_TICKS` | `0` | Extremely Perfect 窗口 |
-| `PERFECT_TICKS` | `1` | Perfect 窗口 |
-| `GREAT_TICKS` | `2` | Great 窗口 |
-| `FINALIZE_DELAY_TICKS` | `2` | 未命中音符转为 Miss 的延迟 |
-| `HOLD_GRACE_TICKS` | `2` | Hold 松开宽限 |
-| `MAX_CATCHUP_TICKS` | `10` | 单次同步最多推进的 tick 数 |
-| `MIN_NOTE_SPACING_TICKS` | `5` | 同一轨道的最小音符间距 |
+| 配置项                     | 默认值 | 含义                       |
+| -------------------------- | ------ | -------------------------- |
+| `TICK_HZ`                | `20` | 判定 tick 频率             |
+| `EP_TICKS`               | `0`  | Extremely Perfect 窗口     |
+| `PERFECT_TICKS`          | `1`  | Perfect 窗口               |
+| `GREAT_TICKS`            | `2`  | Great 窗口                 |
+| `FINALIZE_DELAY_TICKS`   | `2`  | 未命中音符转为 Miss 的延迟 |
+| `HOLD_GRACE_TICKS`       | `2`  | Hold 松开宽限              |
+| `MAX_CATCHUP_TICKS`      | `10` | 单次同步最多推进的 tick 数 |
+| `MIN_NOTE_SPACING_TICKS` | `5`  | 同一轨道的最小音符间距     |
 
 每张谱面的配置位于各自的 JSON 中（`timing.mode`、`bpm`、`beats_per_bar`、`tick_hz`、`intro_ms` / `anchors`）。浏览器 URL 参数：`mode`（`keyboard` 或 `gesture`）、`chart`（`charts/...`）和 `fps`（摄像头采集目标帧率，默认 `60`）。
 
@@ -490,7 +496,7 @@ start.bat
 python -m uvicorn app.main:app --host 127.0.0.1 --port 18473 --reload
 ```
 
-打开 <http://127.0.0.1:18473>。FastAPI 在 `/api` 下提供 API，在 `/ws/game` 提供 WebSocket，并从 `/` 以 HTML 模式托管浏览器客户端（`app/static`）。
+打开 [http://127.0.0.1:18473](http://127.0.0.1:18473)。FastAPI 在 `/api` 下提供 API，在 `/ws/game` 提供 WebSocket，并从 `/` 以 HTML 模式托管浏览器客户端（`app/static`）。
 
 部署说明：
 
@@ -499,7 +505,7 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 18473 --reload
 - 非开发环境应关闭 `--reload`。
 - 每个 WebSocket 在内存中拥有自己的 `GamePresenter` / `GameModel`，没有共享数据库或外部会话存储。
 - 项目当前不包含 Dockerfile、CI 工作流或生产进程管理器。
-- ChartMaker 是可选的第二个进程：`python start.py chartmaker`（或 `ChartMaker\start.bat`），默认运行在 `127.0.0.1:8001`。它与游戏共享 `tracks/` 和 `app/static/audio/`，但不要求游戏进程正在运行。
+- ChartMaker 是可选的第二个进程：`python start.py chartmaker`（或 `ChartMaker\start.bat`），默认运行在 `127.0.0.1:18474`。它与游戏共享 `tracks/` 和 `app/static/audio/`，但不要求游戏进程正在运行。
 - 未来的摄像头方向需要安全上下文（`https://` 或 `localhost`）才能使用 `getUserMedia`。
 
 ### ChartMaker（独立应用）
@@ -516,10 +522,10 @@ Windows 上，`ChartMaker\start.bat` 会转发到同一条命令。
 
 ```bash
 pip install -r ChartMaker/requirements.txt
-python -m uvicorn ChartMaker.server:app --host 127.0.0.1 --port 8001 --reload
+python -m uvicorn ChartMaker.server:app --host 127.0.0.1 --port 18474 --reload
 ```
 
-打开 <http://127.0.0.1:8001>。它只依赖 `fastapi` 和 `uvicorn`，不会加载 PyTorch。
+打开 [http://127.0.0.1:18474](http://127.0.0.1:18474)。它只依赖 `fastapi` 和 `uvicorn`，不会加载 PyTorch。
 
 功能：
 
@@ -598,7 +604,7 @@ app/static/audio/        上传/试听的真实录音
 }
 ```
 
-`bpm` 只是制谱用的名义网格；`anchors` 描述每个小节真实的音频起点。可通过 ChartMaker 的 anchored 时间面板生成/编辑，或使用 <http://127.0.0.1:18473/tools/anchors.html> 的锚点工具。
+`bpm` 只是制谱用的名义网格；`anchors` 描述每个小节真实的音频起点。可通过 ChartMaker 的 anchored 时间面板生成/编辑，或使用 [http://127.0.0.1:18473/tools/anchors.html](http://127.0.0.1:18473/tools/anchors.html) 的锚点工具。
 
 #### 音乐谱
 
